@@ -671,9 +671,13 @@ function Hull({
       }}
     >
       <mesh geometry={outer} dispose={null}>
+        {/* In attesa del modello 3D lo scafo di calcolo fa da sagoma: grigio, perché i suoi
+            colori mostrano il danno finale e qui lo scoppio deve ancora avvenire. */}
         <meshStandardMaterial
+          key={wantSkin ? "sagoma" : "calcolo"}
           map={plate}
-          vertexColors
+          color={wantSkin ? "#7f8a88" : "#ffffff"}
+          vertexColors={!wantSkin}
           metalness={0.16}
           roughness={0.68}
           transparent={ghost}

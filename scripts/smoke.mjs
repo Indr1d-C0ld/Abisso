@@ -1,6 +1,7 @@
 // Smoke test visivo: apre l'app in Chromium headless (WebGL software), scatta alcune
 // viste e fallisce se la pagina registra errori in console.
 // Uso: node scripts/smoke.mjs [url] [cartella-output]
+// Env: GPU=1 usa la scheda video invece del WebGL software (più veloce).
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 
@@ -10,7 +11,9 @@ mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH ?? "/usr/bin/chromium",
-  args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+  args: process.env.GPU
+    ? ["--use-angle=vulkan", "--enable-features=Vulkan", "--ignore-gpu-blocklist"]
+    : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
 });
 const errors = [];
 const shoot = async (name, viewport, steps = []) => {
@@ -27,11 +30,16 @@ const shoot = async (name, viewport, steps = []) => {
   await page.close();
 };
 
-await shoot("studio", { width: 1440, height: 900 });
-await shoot("interni", { width: 1440, height: 900 }, ["Struttura interna"]);
-await shoot("archivio", { width: 1440, height: 900 }, ["Archivio"]);
-await shoot("casi", { width: 1440, height: 900 }, ["Casi"]);
-await shoot("mobile", { width: 390, height: 844 });
+const pc = { width: 1440, height: 900 };
+// Viste indipendenti: si aprono insieme.
+await Promise.all([
+  shoot("studio", pc),
+  shoot("interni", pc, ["Struttura interna"]),
+  shoot("atlantico", pc, ["Atlantico"]),
+  shoot("archivio", pc, ["Archivio"]),
+  shoot("casi", pc, ["Casi"]),
+  shoot("mobile", { width: 390, height: 844 }),
+]);
 await browser.close();
 
 if (errors.length) {
