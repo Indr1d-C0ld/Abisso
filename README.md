@@ -39,6 +39,8 @@ documentato resta sempre separato da ciò che è ipotesi.
   stanno dopo il `#`, quindi non arrivano al server.
 - **Attacca dal cielo**: bombe di profondità sganciate in fila da Hudson, Avenger e Liberator, con la caduta,
   lo scoppio vicino alla superficie e le colonne d'acqua. Il battello può essere sorpreso a galla.
+- **Fa reagire l'equipaggio**: pompe di sentina, timoni di profondità e motori lottano per la quota, con le
+  portate e le superfici dei manuali dell'epoca. Si spengono con un clic, e il report confronta i due esiti.
 - **Ricostruisce casi storici** (U-99, U-110, U-118, U-175, U-202, U-505, U-569, U-570, U-701, U-736) con camera
   guidata e, fase per fase, una riga *Documentato* e una riga *Ipotesi*.
 - **Emerge in un mare vero**: onde, cielo coperto, schiuma dove lo scafo taglia l'acqua,
@@ -81,6 +83,17 @@ errori di mira misurati sulle fotografie del 1943, quattro bombe su un battello 
 Quattro casi veri: U-570, che si arrese a un Hudson; U-701, affondato da un A-29 al largo di Cape
 Hatteras; U-569 e U-118, colpiti dagli Avenger della portaerei di scorta Bogue.
 
+## Pompe, timoni e motori
+
+![Timoni di prora e di poppa inclinati dal calcolo; grafico della quota con e senza la reazione dell'equipaggio](docs/img/pompe-timoni.jpg)
+
+Lo stesso VIIC, lo stesso colpo a 14 m. Se l'equipaggio pompa, governa e mette tutta forza, emerge in due minuti. Se
+soffia soltanto aria nelle casse, sfiora la superficie, ripiomba e passa la quota di collasso. Le pompe da sole
+contano poco: a 70 m pareggiano un foro di 6 cm². Conta di più la velocità, perché i timoni spingono con il suo quadrato.
+
+Quando un locale si perde si perdono anche i suoi mezzi: centrale sfondata, niente pompe né timoni; batterie sommerse,
+niente corrente. A schermo i timoni si inclinano degli angoli calcolati e le eliche girano con la velocità.
+
 ## Galleria
 
 | | |
@@ -88,15 +101,15 @@ Hatteras; U-569 e U-118, colpiti dagli Avenger della portaerei di scorta Bogue.
 | ![Resa Atlantico](docs/img/studio-atlantico.jpg) | ![Soglie di danno](docs/img/soglie.jpg) |
 | Resa *Atlantico*: acqua, luce e particelle cambiano con la quota. | *Soglie di danno*: rottura, allagamento, falle e scossa attorno alla carica. |
 | ![Allagamento](docs/img/allagamento.jpg) | ![Implosione](docs/img/implosione.jpg) |
-| Acqua nei locali con il pelo libero orizzontale, battello a 59° di assetto. | Oltre la quota di collasso: sezioni schiacciate fra le campate e nube d'aria. |
+| Acqua nei locali con il pelo libero orizzontale, battello a 43° di assetto. | Oltre la quota di collasso: sezioni schiacciate fra le campate e nube d'aria. |
 
 | ![Lampo](docs/img/lampo.jpg) | ![Bolla](docs/img/bolla.jpg) |
 |---|---|
 | Lo scoppio illumina lo scafo; il fronte d'urto piega l'immagine come una lente. | La bolla di gas si contrae, si increspa e lascia una nuvola di bollicine. |
 
-**Emersione**: U-202 riemerge di poppa, con la prua ancora appesantita dall'acqua.
+**Emersione**: un VIIC colpito a poppa e senza governo rompe la superficie con la prua, poi si raddrizza.
 
-![U-202 riemerge di poppa](docs/img/emersione.jpg)
+![Un VIIC rompe la superficie con la prua](docs/img/emersione.jpg)
 
 **Confronto affiancato**: lo stesso VIIC colpito a 8 m (affonda) e a 12 m (emerge).
 
@@ -120,7 +133,7 @@ Serve Node.js 22.15 o successivo.
 ```bash
 npm install
 npm run dev        # http://localhost:8080
-npm test           # 97 test: calibrazione, catalogo, fisica, casi storici, armi aeree, video, interfaccia, resa, link, probabilità, caricamento
+npm test           # 115 test: calibrazione, catalogo, fisica, casi storici, armi aeree, equipaggio, video, interfaccia, resa, link, probabilità, caricamento
 npm run build      # controllo dei tipi + sito statico in dist/
 npm run smoke      # screenshot headless (richiede `npm run preview` attivo)
 node scripts/comprimi-modelli.mjs   # comprime i GLB nuovi in public/models
@@ -149,6 +162,9 @@ pensata per PC.
 | Spessori e ordinate | VIIC 22 mm, passo 600 mm; IXC/40 18 mm; XXI 26/18 mm | ONI 1941 (U-570), Portsmouth 1946 | verificato |
 | Assetto in immersione | Δ · BG · tan θ = w · x | USNA EN400 | BG stimato |
 | Aria compressa | VIIC: 12 bombole da 325 l a 205 at | M.Dv. 371,181 (1940) | verificato |
+| Pompe di sentina | VIIC: 1658 l/min a 15 m, 700 a 105 m | M.Dv. 371,181 (1940) | verificato, 57 m ricostruito |
+| Timoni di profondità | VIIC: 4,8 m² a prora, 4,5 a poppa, fino a 30–35° | M.Dv. 371,181 (1940) | portanza ipotizzata |
+| Portanza dello scafo | derivate del SUBOFF, adattate alla snellezza | Roddy 1990, da Kıyçak e Kınacı 2023 | adattamento ricostruito |
 | Risalita della nafta | legge di Johansen, 7,6 cm/s per gocce di 2 mm | Nordam et al. 2020 | diametro ipotizzato |
 | Errore di mira | E = √(60² + 240 v² + 22 v³) iarde, scalato con il tempo cieco | OEG Report 51, 1946 | verificato |
 | Errore di mira aereo | medie 139 × 66 piedi lungo la rotta, 124 × 75 al traverso | OEG Report 51, 1946, cap. 12 | verificato |
@@ -159,6 +175,7 @@ Le fonti complete, con pagine e collegamenti, sono in:
 - [`docs/FONTI-RISPOSTA.md`](docs/FONTI-RISPOSTA.md): bolla, getto, frusta, superficie
 - [`docs/FONTI-LAMIERA.md`](docs/FONTI-LAMIERA.md): lamiera, ordinate, spessori, petali
 - [`docs/FONTI-CONSEGUENZE.md`](docs/FONTI-CONSEGUENZE.md): acqua, assetto, cloro, nafta, implosione
+- [`docs/FONTI-POMPE-TIMONI.md`](docs/FONTI-POMPE-TIMONI.md): pompe, timoni, motori, condotta dell'equipaggio
 - [`docs/FONTI-PROBABILITA.md`](docs/FONTI-PROBABILITA.md): errori di mira, probabilità di colpo, confronto con la guerra
 - [`docs/FONTI-ARMI-AEREE.md`](docs/FONTI-ARMI-AEREE.md): bombe, sgancio, errori di mira aerei, casi, battello a galla
 - [`docs/PIANO-MOTORE-DANNI.md`](docs/PIANO-MOTORE-DANNI.md): piano delle fasi e stato
@@ -169,14 +186,16 @@ Le fonti complete, con pagine e collegamenti, sono in:
   assetti grandi dipendono da una stima.
 - I 250 m di collasso del VIIC non hanno conferma in un documento d'epoca.
 - Nessun tasso di produzione del cloro: la nebbia nei locali batterie è solo resa.
-- La condotta dell'equipaggio (quando soffia le zavorre) è un'ipotesi.
+- La condotta dell'equipaggio (quando soffia, pompa, accelera) è un'ipotesi ispirata alle regole d'immersione.
+- In U-99, U-110, U-175 e U-505 motori e timoni sono spenti perché il battello vero venne su subito: è dedotto
+  dall'esito, non documentato.
+- Il manuale del VIIC dà per le pompe anche una tabella più severa delle portate usate qui.
 - Negli eventi storici lo scarto in metri quasi mai è documentato: è scelto dal modello,
   e la scheda lo dice.
 - La probabilità di colpo è più ottimista della storia, soprattutto per l'Hedgehog.
 - Delle bombe aeree non è stata trovata la velocità di discesa in acqua: 3 m/s è una stima. Tutti gli aerei
   attaccano da 30 m a 175 nodi, anche nei casi in cui quello vero fece altro.
-- Non sono modellati fondale, sbandamento trasversale, pompe di sentina, timoni di profondità, artiglieria, razzi
-  e siluri a ricerca acustica.
+- Non sono modellati fondale, sbandamento trasversale, artiglieria, razzi e siluri a ricerca acustica.
 
 ## Struttura
 
@@ -187,6 +206,7 @@ Le fonti complete, con pagine e collegamenti, sono in:
 | `src/sim/response.ts` | Getto della bolla, cicli, frusta dello scafo, effetti in superficie |
 | `src/sim/plate.ts` | Lamiera fra le ordinate, numero di danno, petali |
 | `src/sim/hydrostatics.ts` | Peso, assetto, soffiatura, caduta, emersione, implosione |
+| `src/sim/crew.ts` | Pompe, timoni di profondità, motori: curve, superfici, che cosa si perde |
 | `src/sim/fate.ts` | Sorte ricostruita e motivi del verdetto, in parole |
 | `src/sim/odds.ts` | Probabilità di colpo: 8.000 attacchi con gli errori di mira dell'epoca |
 | `src/sim/airdrop.ts`, `src/sim/fall.ts` | Sgancio dall'aereo: caduta, rotta, battello a galla |

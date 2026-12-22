@@ -65,6 +65,7 @@ export const EVENTS: HistEvent[] = [
       "Arma: Mark VII Heavy all’amatolo. Il rapporto sintetico non nomina il lotto.",
       "Diamante di passo 42 m, spostato di 60 m a dritta: una carica resta a circa 18 m dal piano di simmetria, le altre escono. È una disposizione del modello, non il foglio di Walker.",
       "Quota 80 m. Con questi numeri il modello si ferma alle falle, non apre compartimenti e non collassa. L’autoaffondamento avvenne con due cacciatorpediniere sopra: il loro cannone non è in questo studio.",
+      "Motori e timoni fermi dopo lo scoppio: è dedotto dall’esito. Con l’equipaggio padrone del battello il modello lo terrebbe a 80 m per una decina di minuti, pompando.",
     ],
     sources: [
       "uboat.net, U-99, voce Fate.",
@@ -78,6 +79,7 @@ export const EVENTS: HistEvent[] = [
     },
     setup: {
       ...still,
+      drive: false,
       boatId: "u99",
       weaponId: "mk7-heavy-amatol",
       pattern: "diamond5",
@@ -126,6 +128,7 @@ export const EVENTS: HistEvent[] = [
     assumed: [
       "Mark VII Heavy, diamante di passo 40 m, scarto 12 m a dritta e 4 m verso prua. Aubrietia portava cariche: questo non è il suo foglio.",
       "Asse a 16 m, scoppio a 24 m: un colpo basso, vicino alla quota del periscopio. Il modello, così, dà falle lungo il corpo e non compartimenti aperti. È compatibile con un battello che si può ancora salire. Non è una misura.",
+      "Motori e timoni fermi dopo lo scoppio, dedotto dall’esito: un equipaggio che governa, nel modello, resterebbe sotto per più di mezz’ora.",
     ],
     sources: [
       "uboat.net, U-110, «The Secret Capture».",
@@ -139,6 +142,7 @@ export const EVENTS: HistEvent[] = [
     },
     setup: {
       ...still,
+      drive: false,
       boatId: "u110",
       weaponId: "mk7-heavy-amatol",
       pattern: "diamond5",
@@ -173,6 +177,7 @@ export const EVENTS: HistEvent[] = [
       "Passo della fila 20 m e punto di caduta a dritta, dove le celle furono più colpite. Lo scoppio più vicino cade così a circa 10 m dal corpo resistente, verso poppa.",
       "Carica di 170 libbre di amatolo: è il peso della versione al Torpex.",
       "Il modello dà falle a poppa e un’emersione lenta. A bordo, nella realtà, entrò pochissima acqua: Rahmlow emerse per scelta, non per spinta. Qui il calcolo è più severo della storia.",
+      "Pompe, motori e timoni fermi: a bordo era mancata la corrente e nessuno provò a restare sotto. Se si riaccendono, il modello lo tiene a quota.",
     ],
     sources: [
       "Admiralty, rapporto su HMS Graph (ex U-570), uboatarchive.net.",
@@ -181,6 +186,8 @@ export const EVENTS: HistEvent[] = [
     ],
     setup: {
       ...still,
+      pumps: false,
+      drive: false,
       boatId: "u570",
       weaponId: "mk8-amatol",
       pattern: "stick4",
@@ -293,7 +300,8 @@ export const EVENTS: HistEvent[] = [
       discesa: { doc: "Quattro bombe a 80 piedi l’una dall’altra, da poppa, sul battello appena riemerso.", hyp: "Quattro Mark 17 invece di due e due; rotta inclinata di 20°. L’aereo vero sganciò in picchiata da circa 180 m." },
       onda: { doc: "Due zone di scoppio a cavallo dello scafo, a metà fra torre e poppa.", hyp: "Scoppio a 12 m: le spolette regolate a 25 piedi tardavano." },
       bolla: { doc: "Il battello si solleva dall’acqua, sparisce e riappare sbandato.", hyp: "Il sollevamento dello scafo intero non è modellato: si vedono frusta, bolla e colonne." },
-      allagamento: { doc: "Acqua a poppa fino ai motori elettrici. Una bandiera bianca al periscopio, poi l’equipaggio aprì gli allagamenti.", hyp: "Il modello lascia il battello a galla, appesantito: l’autoaffondamento non è simulato." },
+      allagamento: { doc: "Acqua a poppa fino ai motori elettrici. Una bandiera bianca al periscopio, poi l’equipaggio aprì gli allagamenti.", hyp: "Nel modello la poppa si allaga e il battello, dopo quasi due ore, affonda dalla superficie. L’autoaffondamento non è simulato." },
+      implosione: { doc: "Il battello fu autoaffondato dall’equipaggio, che si era arreso.", hyp: "Una volta sott’acqua il modello lo segue fino alla quota di collasso: nessuna fonte ne parla." },
     },
   },
   {
@@ -359,6 +367,7 @@ export const EVENTS: HistEvent[] = [
     assumed: [
       "Arma: US Mark 6. Il tipo imbarcato sullo Spencer non è nel sunto usato qui.",
       "Fila da 10, passo 16 m, scarto 8 m, scoppio a 68 m sotto un asse a 50 m. Nel modello questa fila apre falle su tutto il corpo e non allaga un compartimento: verdetto «serio». Le artiglierie e le valvole aperte dall’equipaggio, che chiusero il caso, non sono nel modello.",
+      "Motori e timoni fermi dopo lo scoppio, dedotto dall’esito: il battello vero fu portato in superficie dalle cariche.",
     ],
     sources: [
       "uboat.net, U-175, Fate.",
@@ -372,6 +381,7 @@ export const EVENTS: HistEvent[] = [
     },
     setup: {
       ...still,
+      drive: false,
       boatId: "ix-c",
       weaponId: "us-mk6",
       pattern: "line10",
@@ -400,7 +410,7 @@ export const EVENTS: HistEvent[] = [
       "Lo scafo richiamato è il Tipo VIIC dell’archivio, non il piano di U-202.",
     ],
     assumed: [
-      "Un solo passaggio, non la caccia intera: Mark VII Heavy al Torpex, una carica, asse a 12 m, scoppio a 16 m, 8 m a dritta. Il lotto imbarcato sulla Starling non è nella voce di uboat.net.",
+      "Un solo passaggio, non la caccia intera: Mark VII Heavy al Torpex, una carica, asse a 12 m, scoppio a 16 m, 9 m a dritta. A 8 m il modello sfonda la centrale e il battello non risale più: quello vero restò a galla per una quarantina di minuti. Il lotto imbarcato sulla Starling non è nella voce di uboat.net.",
       "Il cannone, che chiuse il caso insieme alle cariche, non è in questo studio.",
     ],
     sources: [
@@ -409,7 +419,7 @@ export const EVENTS: HistEvent[] = [
     ],
     beats: {
       discesa: { doc: "Dopo circa quindici ore di caccia il battello è in superficie a mezzanotte; Walker lancia cariche a quota bassa passando di lato.", hyp: "Un solo passaggio: una carica Mark VII Heavy al Torpex, asse a 12 m. Lo scafo è il VIIC dell’archivio." },
-      onda: { doc: "Affondato alle 00:30 da cariche e dal fuoco della Starling.", hyp: "Scoppio a 16 m, 8 m a dritta." },
+      onda: { doc: "Affondato alle 00:30 da cariche e dal fuoco della Starling.", hyp: "Scoppio a 16 m, 9 m a dritta." },
       bolla: { hyp: "Bolla e frusta sono calcolo del modello." },
       allagamento: { doc: "Affondò in una quarantina di minuti.", hyp: "Il cannone, che chiuse il caso insieme alle cariche, non è in questo studio." },
     },
@@ -421,7 +431,7 @@ export const EVENTS: HistEvent[] = [
       axisDepth: 12,
       burstDepth: 16,
       missX: 0,
-      missZ: 8,
+      missZ: 9,
       era: "1941",
     },
   },
@@ -479,6 +489,7 @@ export const EVENTS: HistEvent[] = [
     assumed: [
       "Fila da 10 al posto delle 14, passo 22 m. Non è lo stesso schema, e l’arma è un Mark 6 al posto del Mark 8 del rapporto.",
       "Asse a 22 m, scoppio a 18 m, scarto 16 m. Il modello dà falle, non un Druckkörper aperto: è la classe di danno di un battello che si poté rimorchiare. Una carica più vicina, nello stesso schema, lo segnerebbe già come perdita: con gli spessori delle misure di guerra (25/11/2026) a 14 m lo era, e lo scarto è passato a 16 m.",
+      "Motori e timoni fermi dopo lo scoppio, dedotto dall’esito: il battello vero ruppe la superficie quasi subito. Se governa, nel modello tiene la quota per una ventina di minuti.",
     ],
     sources: [
       "U-boat Archive, rapporto Chatelain e rapporto del TG 22.3.",
@@ -492,6 +503,7 @@ export const EVENTS: HistEvent[] = [
     },
     setup: {
       ...still,
+      drive: false,
       boatId: "u505",
       weaponId: "us-mk6",
       pattern: "line10",

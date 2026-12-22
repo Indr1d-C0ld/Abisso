@@ -1,6 +1,6 @@
 import type { Boat, Family } from "@/data/types";
 import type { SimResult } from "@/sim/model";
-import { pAbsBar, rowFill, type HydroTrack } from "@/sim/hydrostatics";
+import { pAbsBar, rowFills, type HydroTrack } from "@/sim/hydrostatics";
 
 /**
  * Stato delle paratie (Fase 2, completata il 25/11/2026). Il modello di danno non le
@@ -97,8 +97,9 @@ export function stateOf(headM: number, ratingM: number | null): BulkheadState {
 }
 
 /** Carico su ogni paratia a `t` secondi dall'inizio dell'allagamento, alla quota `depthM`. */
-export function bulkheadLoads(bulkheads: Bulkhead[], result: SimResult, t: number, depthM: number): BulkheadLoad[] {
-  const fill = new Map(result.flood.rows.map((r) => [r.id, rowFill(r, Math.max(0, t) / 60)]));
+export function bulkheadLoads(bulkheads: Bulkhead[], result: SimResult, track: HydroTrack, t: number, depthM: number): BulkheadLoad[] {
+  const fills = rowFills(track, result, track.t0 + Math.min(t, track.span * (1 - 1e-9)));
+  const fill = new Map(result.flood.rows.map((r, i) => [r.id, fills[i]]));
   return bulkheads.map((b) => {
     const pa = roomPressureBar(fill.get(b.aft) ?? 0, depthM);
     const pf = roomPressureBar(fill.get(b.fore) ?? 0, depthM);
@@ -114,7 +115,7 @@ export function bulkheadPeaks(bulkheads: Bulkhead[], result: SimResult, track: H
   for (let k = 0; k <= n; k++) {
     const t = (track.span * k) / n;
     const s = track.samples.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), track.samples[0]);
-    bulkheadLoads(bulkheads, result, t, track.span > 0 ? s.depth : depth0).forEach((l, i) => {
+    bulkheadLoads(bulkheads, result, track, t, track.span > 0 ? s.depth : depth0).forEach((l, i) => {
       peaks[i] = Math.max(peaks[i], l.headM);
     });
   }

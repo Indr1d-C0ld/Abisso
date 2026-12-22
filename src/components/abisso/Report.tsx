@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Batteries } from "@/components/abisso/Batteries";
 import { CompareRead } from "@/components/abisso/CompareRead";
 import { ConsequencesRead } from "@/components/abisso/ConsequencesRead";
+import { CrewRead } from "@/components/abisso/CrewRead";
 import { EventCard } from "@/components/abisso/Events";
 import { Interior } from "@/components/abisso/Interior";
 import { ColeChart, EffectChart } from "@/components/abisso/report/LazyCharts";
@@ -14,6 +15,7 @@ import { boatById } from "@/data/boats";
 import type { HistEvent } from "@/data/events";
 import type { SimInput } from "@/data/types";
 import { weaponById } from "@/data/weapons";
+import { crewLabel } from "@/sim/crew";
 import { fateOf, reasonsOf } from "@/sim/fate";
 import { LEVEL_LABEL, levelOf, n, referenceRadius, type SimResult } from "@/sim/model";
 import { buildTimeline, segmentRate } from "@/sim/timeline";
@@ -217,6 +219,11 @@ function Damage({ input, result }: { input: SimInput; result: SimResult }) {
       <Section title="Allagamento nel tempo" value={result.flood.dry ? "asciutto" : `${n(result.flood.tonnes, 0)} t se pieni`}>
         <FloodRead flood={result.flood} />
       </Section>
+      {!result.flood.dry && (
+        <Section title="Pompe, timoni e motori" value={crewLabel(input).toLowerCase()}>
+          <CrewRead input={input} result={result} />
+        </Section>
+      )}
       <Section title="Conseguenze" value="peso, assetto, paratie">
         <ConsequencesRead input={input} result={result} />
       </Section>

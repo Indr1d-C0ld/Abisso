@@ -121,7 +121,7 @@ export function FloodRead({ flood }: { flood: FloodReport }) {
         </tbody>
       </table>
       <p className="note">
-        {n(flood.tonnes, 0)} t contro {n(flood.ballastT, 0)} t è solo la scala: le seconde sono l’acqua dei doppifondi già imbarcata per stare in quota. Assetto, aria soffiata e caduta sono calcolati più sotto, in «Conseguenze». Le pompe di sentina, in metri cubi l’ora, non stanno in questa tabella: una falla da decine di metri cubi l’ora le supera.
+        {n(flood.tonnes, 0)} t contro {n(flood.ballastT, 0)} t è solo la scala: le seconde sono l’acqua dei doppifondi già imbarcata per stare in quota. I tempi di questa tabella valgono a quota fissa e senza pompe. Con le pompe, i timoni e la quota che cambia, il conto è più sotto, in «Pompe, timoni e motori»; assetto, aria soffiata e caduta in «Conseguenze».
       </p>
     </div>
   );

@@ -21,4 +21,5 @@ function later<P extends object>(pick: (m: Charts) => ComponentType<P>, height: 
 export const ColeChart = later((m) => m.ColeChart, 180);
 export const EffectChart = later((m) => m.EffectChart, 160);
 export const FloodChart = later((m) => m.FloodChart, 150);
+export const DepthChart = later((m) => m.DepthChart, 230);
 export const ShockChart = later((m) => m.ShockChart, 150);

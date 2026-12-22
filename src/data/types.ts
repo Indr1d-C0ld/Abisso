@@ -119,4 +119,8 @@ export type SimInput = {
   applyDrift: boolean;
   armWindow: number;
   era: Era;
+  /** Pompe di sentina in funzione dopo lo scoppio. */
+  pumps: boolean;
+  /** Motori, timoni di profondità e casse d'estremità usati per tenere quota e assetto. */
+  drive: boolean;
 };

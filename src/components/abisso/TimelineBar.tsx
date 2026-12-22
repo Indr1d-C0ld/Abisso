@@ -4,6 +4,7 @@ import { n, type SimResult } from "@/sim/model";
 import { buildTimeline, displayToReal, floodFraction, segmentAt, segmentRate, type Segment } from "@/sim/timeline";
 import { usePlayer } from "@/render/player";
 import { WHIP_VISUAL } from "@/render/effects/whip";
+import { KN } from "@/sim/crew";
 import { boatById } from "@/data/boats";
 import { JET_LABEL, responseReport } from "@/sim/response";
 import { hydroAt, oilRiseS, IMPLOSION_S } from "@/sim/hydrostatics";
@@ -64,6 +65,14 @@ export function TimelineBar({ input, result }: { input: SimInput; result: SimRes
     reads.push({ k: "Assetto", v: trim });
     reads.push({ k: "Acqua", v: `${n(h.waterT, 0)} t` });
     reads.push({ k: "Aria soffiata", v: `${n(h.blownT, 0)} t` });
+    if (input.pumps && !tl.hydro.losses.some((l) => l.what === "pompe" && l.t <= h.t)) reads.push({ k: "Pompe", v: `${n(h.pumpM3h, 0)} m³/h, ${n(h.pumpedT, 0)} t espulse` });
+    if (input.drive && !surfaced) {
+      const deg1 = (x: number) => `${x > 0.01 ? "+" : x < -0.01 ? "−" : ""}${n(Math.abs(x * 180) / Math.PI, 0)}°`;
+      reads.push({ k: "Timoni", v: `prora ${deg1(h.fore)}, poppa ${deg1(h.aft)}` });
+      reads.push({ k: "Velocità", v: `${n(h.speed / KN, 1)} nodi` });
+    }
+    const lost = tl.hydro.losses.filter((l) => l.t <= h.t);
+    if (lost.length) reads.push({ k: "Fuori uso", v: lost.map((l) => l.what).join(", "), hot: true });
     if (flood !== null) reads.push({ k: worst, v: `${n(flood * 100, 0)}% del volume` });
     if (result.chlorine) reads.push({ k: "Cloro", v: "nel locale batterie", hot: true });
     if (result.oilSlick && oilIn !== null) reads.push({ k: "Nafta", v: oilIn > 0 ? `in superficie fra ${n(oilIn / 60, 0)} min` : "in superficie" });

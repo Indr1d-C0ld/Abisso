@@ -48,8 +48,8 @@ test("paratie: una per confine, carico solo fra locali in condizioni diverse", (
   const b = bulkheadsOf(boat, r);
   assert.equal(b.length, r.compartments.length - 1);
   assert.ok(b.some((x) => x.pressure));
-  assert.ok(bulkheadLoads(b, r, 0, 70).every((l) => l.headM === 0));
   const tl = buildTimeline(input, r);
+  assert.ok(bulkheadLoads(b, r, tl.hydro, 0, 70).every((l) => l.headM === 0));
   const peaks = bulkheadPeaks(b, r, tl.hydro, 70);
   assert.ok(peaks.some((l) => l.headM > 1));
   // Il carico non supera mai la colonna d'acqua esterna.

@@ -99,16 +99,23 @@ export function Method() {
       </p>
       <h3>7. Allagamento nel tempo</h3>
       <p>
-        Il verdetto è lo stato finale del compartimento. L’orologio è un’altra cosa: Q = 0,62 · A · √(2 g H), con H la quota dell’asse. Il volume è il cilindro del Druckkörper per la lunghezza del locale, ridotto al 65% perché le macchine occupano il resto. Le aree — 8 cm² una falla, 80 uno squarcio da allagamento, 400 una rottura — sono ipotesi di studio, non rilievi. Il tempo è inversamente proporzionale all’area: la fascia è un fattore tre. Se l’aria sfoga, il locale va pieno. Se resta intrappolata, l’ingresso si ferma quando la pressione interna eguaglia quella esterna, a 1 − 1/P. Le tonnellate si confrontano con la differenza tra dislocamento in immersione e in superficie: è una scala, non un calcolo di assetto. Le pompe non sono in cifra, perché una portata in metri cubi l’ora non tiene una falla in metri cubi al minuto.
+        Il verdetto è lo stato finale del compartimento. L’orologio è un’altra cosa: Q = 0,62 · A · √(2 g H), con H la quota dell’asse in quell’istante: se il battello scende, entra più acqua. Il volume è il cilindro del Druckkörper per la lunghezza del locale, ridotto al 65% perché le macchine occupano il resto. Le aree — 8 cm² una falla, 80 uno squarcio da allagamento, 400 una rottura — sono ipotesi di studio, non rilievi. Il tempo è inversamente proporzionale all’area: la fascia è un fattore tre. Se l’aria sfoga, il locale va pieno. Se resta intrappolata, l’ingresso si ferma quando la pressione interna eguaglia quella esterna, a 1 − 1/P. Le tonnellate si confrontano con la differenza tra dislocamento in immersione e in superficie: è una scala, non un calcolo di assetto.
       </p>
-      <h3>8. Bombe d’aereo</h3>
+      <h3>8. Pompe, timoni e motori</h3>
+      <p>
+        Dopo lo scoppio l’equipaggio reagisce. Le pompe di centrale seguono la loro curva: sul VIIC circa 100 m³/h vicino alla superficie e 42 a 105 m, dal manuale del 1940; più giù resta la sola ausiliaria, attraverso una cassa di assetto in pressione. I timoni di profondità spingono in proporzione al quadrato della velocità, quindi un battello appesantito mette tutta forza. L’aria va prima alla cassa dal lato pesante, per raddrizzare. Il moto è nel piano verticale, con avanzamento, immersione e beccheggio; la portanza dello scafo viene dalle prove in vasca sul modello SUBOFF, adattata alla snellezza del battello. Ciò che esce dall’acqua smette di galleggiare: per questo un battello che viene su inclinato si ferma e si raddrizza.
+      </p>
+      <p>
+        Centrale sfondata o allagata: niente pompe né timoni. Batterie perse: niente corrente. Sala motori allagata: niente spinta. Quando agire e quanto insistere sono ipotesi, scritte vicino alle regole d’immersione tedesche. Nei casi storici in cui il battello venne su quasi subito, timoni e motori sono spenti, e la scheda lo dice.
+      </p>
+      <h3>9. Bombe d’aereo</h3>
       <p>
         L’aereo passa a 30 m di quota e 175 nodi, come nel primo attacco a U-569, e sgancia una fila di bombe a intervalli regolari. Cadono per 2,5 s, affondano a circa 3 m/s ed esplodono alla quota della spoletta. Una bomba che cadrebbe sul ponte scivola in mare dal lato più vicino e scoppia lì accanto: accadde su U-118, qui vale come regola. Un battello sorpreso a galla non ha aria da soffiare: resta su finché l’acqua entrata non supera la sua riserva di spinta, poi affonda.
       </p>
       <p>
         Il raggio di rottura viene dalla stessa formula delle armi di nave, senza ritocchi: per un VIIC a galla dà circa un sesto in meno dei raggi letali usati dagli analisti della marina americana (OEG Report 51). Vicino alla superficie la bolla sfoga in aria al primo respiro, quindi non collassa e non fa getto. Le colonne d’acqua partono con la velocità calcolata, la loro forma è resa.
       </p>
-      <h3>9. Il verdetto</h3>
+      <h3>10. Il verdetto</h3>
       <ul>
         <li>Rottura di un compartimento, o allagamento di due: perdita probabile.</li>
         <li>Un solo compartimento allagato, fasciame non aperto: danno grave. Qualche battello è tornato con un locale perso. Non è la regola, e non è impossibile.</li>

@@ -29,7 +29,7 @@ export function InteriorFit({ boatId, result, planes, timeline }: { boatId: stri
   useFrame(() => {
     const tReal = displayToReal(timeline, usePlayer.getState().t);
     const h = hydroAt(timeline.hydro, tReal);
-    const loads = bulkheadLoads(bulkheads, result, Math.min(tReal - timeline.hydro.t0, timeline.hydro.span), h.depth);
+    const loads = bulkheadLoads(bulkheads, result, timeline.hydro, Math.min(tReal - timeline.hydro.t0, timeline.hydro.span), h.depth);
     loads.forEach((l, i) => {
       const m = discs.current[i];
       if (m) (m.material as THREE.MeshStandardMaterial).color.set(BULKHEAD_COLOR[l.state]);

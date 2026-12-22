@@ -35,6 +35,8 @@ export function encodeCase(input: SimInput, eventId: string | null): string {
   for (const [k, name] of Object.entries(NUMBERS)) p.set(k, String(Math.round(input[name] * 100) / 100));
   p.set("m", input.applyDrift ? "1" : "0");
   p.set("t", input.era);
+  // Solo se l'equipaggio non fa tutto: i link di prima, senza la chiave, restano validi.
+  if (!input.pumps || !input.drive) p.set("r", `${input.pumps ? "p" : ""}${input.drive ? "t" : ""}`);
   return p.toString();
 }
 
@@ -53,6 +55,8 @@ export function decodeCase(hash: string): Shared | "guasto" | null {
   const weaponId = p.get("a");
   if (!ALL_BOATS.some((b) => b.id === boatId) || !WEAPONS.some((w) => w.id === weaponId)) return "guasto";
   const input: Record<string, unknown> = { boatId, weaponId, pattern: p.get("p"), applyDrift: p.get("m") === "1", era: p.get("t") };
+  const crew = p.get("r") ?? "pt";
+  Object.assign(input, { pumps: crew.includes("p"), drive: crew.includes("t") });
   for (const [k, name] of Object.entries(NUMBERS)) {
     const raw = p.get(k);
     const v = raw === null || raw.trim() === "" ? NaN : Number(raw);

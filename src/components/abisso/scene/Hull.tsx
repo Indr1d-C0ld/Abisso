@@ -18,7 +18,9 @@ import { applyBreachMask, applyDamageTime, createDamageUniforms, updateDamageUni
 import { useLook } from "@/render/look";
 import { usePlayer } from "@/render/player";
 import { skinProbe, type SkinProbe } from "@/render/skinSurface";
+import { steeringOf } from "@/render/steering";
 import { swellHeight } from "@/render/water/sea";
+import { KN } from "@/sim/crew";
 import { crushAt, hydroAt } from "@/sim/hydrostatics";
 import type { SimResult } from "@/sim/model";
 import { FRAME_SPACING, petalCount, plateResponse } from "@/sim/plate";
@@ -162,12 +164,14 @@ export function Hull({
   // Il danno compare quando l'onda di ciascuna carica arriva sul Druckkörper.
   const arrival = useMemo(() => arrivalFn(timeline), [timeline]);
   const shards = useRef<THREE.Group>(null);
+  const steering = useMemo(() => (skinObj ? steeringOf(skinObj) : null), [skinObj]);
   useFrame(() => {
     const tReal = displayToReal(timeline, usePlayer.getState().t);
     applyDamageTime(damage, arrival);
     damage.uLoa.value = boatById(boatId).loa;
     damage.uWhip.value = whipAt(report, timeline, tReal);
     damage.uCrush.value = crushAt(timeline.hydro, tReal);
+    steering?.update(hydroAt(timeline.hydro, tReal), usePlayer.getState().t, boat.speedSub * KN);
     if (shards.current) shards.current.visible = wounds.some((w) => arrival(w.chargeId) > 0.5);
     // Assetto da acqua imbarcata (Fase 4): il gruppo ruota, lo shader del danno lavora
     // nel riferimento del battello e riapplica la posa.

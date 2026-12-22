@@ -49,12 +49,13 @@ export function ConsequencesRead({ input, result }: { input: SimInput; result: S
           <>
         Spinta recuperabile soffiando a {n(input.axisDepth, 0)} m: {n(cap, 0)} t (aria
         di bordo {n(air.m3, 0)} m³ a 1 at, {air.source}; casse {n(boat.dispSub - boat.dispSurf, 0)} t). Con danno contenuto
-        l'equipaggio compensa e resta sotto; soffia tutto quando il modello impone l'emersione o quando non tiene più la quota
+        l'equipaggio compensa e resta sotto; risale quando il modello impone l'emersione o quando non tiene più la quota
         (acqua oltre il 60% della spinta recuperabile, o 15 m di discesa: ipotesi di condotta).{" "}
           </>
         )}
-        Velocità di caduta da resistenza
-        di forma (Cd 0,53 del cilindro supercritico), massa virtuale due volte il dislocamento.
+        Moto nel piano verticale: avanzamento, immersione e
+        beccheggio, con la resistenza di forma del cilindro (Cd 0,53) e la portanza dello scafo misurata in vasca sul SUBOFF. L'acqua che
+        entra segue la quota: più si scende, più ne entra. Le parti che escono dall'acqua non galleggiano più: pesano, e rimettono in piano lo scafo.
       </p>
       {!result.flood.dry && (
         <p>
@@ -113,7 +114,7 @@ export function ConsequencesRead({ input, result }: { input: SimInput; result: S
       )}
       <p className="note" style={{ color: "inherit" }}>
         Fonti: USNA EN400 (assetto in immersione); M.Dv. 371,181, 1940 (aria del VIIC); Jones, Cincotta & Walker, NASA 1969
-        (Cd); Nordam et al. 2020 (risalita delle gocce); Rule 2018 (Scorpion); rapporti ONI su U-185 e U-570; NIOSH. Il verdetto
+        (Cd); Roddy 1990, da Kıyçak e Kınacı 2023 (SUBOFF); Nordam et al. 2020 (risalita delle gocce); Rule 2018 (Scorpion); rapporti ONI su U-185 e U-570; NIOSH. Il verdetto
         resta l'indice del modello di danno: questa è la sua conseguenza ricostruita. Dettagli in docs/FONTI-CONSEGUENZE.md.
       </p>
     </div>

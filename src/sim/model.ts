@@ -102,6 +102,17 @@ function orificeM3s(areaM2: number, headM: number) {
   return FLOOD_CD * areaM2 * v;
 }
 
+/**
+ * Portata che entra da una falla, m³/s, con l'aria intrappolata che si comprime: la stessa legge
+ * per l'orologio di allagamento e per la ricostruzione della quota.
+ */
+export function inflowM3s(areaM2: number, volume: number, vol: number, depthM: number) {
+  const pOut = Math.max(1.2, depthM) * 0.1005 + 1.013;
+  const pIn = (1.013 * volume) / Math.max(volume - vol, volume * 0.02);
+  const head = Math.max(0, (pOut - pIn) / 0.1005);
+  return head < 0.15 ? 0 : orificeM3s(areaM2, head);
+}
+
 function floodClock(volume: number, areaM2: number, depthM: number) {
   const pOut = Math.max(1.2, depthM) * 0.1005 + 1.013;
   const trappedFill = Math.max(0, 1 - 1.013 / pOut);
@@ -115,9 +126,7 @@ function floodClock(volume: number, areaM2: number, depthM: number) {
   const tEnd = (volume / qFree) * 1.02;
   let next = tEnd / 10;
   while (t < tEnd && vol < target * 0.99) {
-    const pIn = (1.013 * volume) / Math.max(volume - vol, volume * 0.02);
-    const head = Math.max(0, (pOut - pIn) / 0.1005);
-    const q = head < 0.15 ? 0 : orificeM3s(areaM2, head);
+    const q = inflowM3s(areaM2, volume, vol, depthM);
     vol = Math.min(target, vol + q * dt);
     t += dt;
     if (t >= next || vol >= target * 0.99) {

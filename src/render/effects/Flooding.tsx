@@ -66,7 +66,7 @@ export function Flooding({
       mesh.visible = updateSection(water[i], c.x0 + 0.06, c.x1 - 0.06, radius, fills[i], h.pitch);
       const g = gasRefs.current[i];
       if (!g) return;
-      const cl = chlorineBanks.has(row.id) ? chlorineAt(row, track, tReal) : 0;
+      const cl = chlorineBanks.has(row.id) ? chlorineAt(i, track, tReal) : 0;
       // Il cloro è più pesante dell'aria: uno strato sopra il pelo libero, che si alza col tempo.
       g.visible = cl > 0.01 && updateSection(gas[i], c.x0 + 0.08, c.x1 - 0.08, radius, Math.min(0.97, fills[i] + 0.06 + 0.22 * cl), h.pitch);
       (g.material as THREE.MeshStandardMaterial).opacity = 0.1 + 0.25 * cl;

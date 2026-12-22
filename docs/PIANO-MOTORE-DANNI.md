@@ -192,6 +192,12 @@ ordinate e fondo buio (`Wreckage.tsx`, `skinSurface.ts`), scoppio (`Burst.tsx`, 
 rumore precalcolato in una texture 3D (`noiseVolume.ts`). Il nerofumo su tutto lo scafo era
 sbagliato: sott'acqua salta la vernice, vicino allo scoppio.
 
+### Equipaggio: pompe, timoni e motori (23/12/2026)
+
+- `src/sim/crew.ts` e il moto nel piano verticale in `src/sim/hydrostatics.ts`; fonti in `FONTI-POMPE-TIMONI.md`.
+- L'acqua che entra segue la quota; le parti emerse pesano e raddrizzano lo scafo.
+- Comandi «Reazione dell'equipaggio», pannello con il grafico della quota, timoni ed eliche mossi in scena.
+
 ## 5. Ordine proposto
 
 **Fase 0 e Fase 1 insieme** (sono la priorità dichiarata: resa dei battelli e danno

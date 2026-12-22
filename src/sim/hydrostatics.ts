@@ -1,16 +1,39 @@
 import type { Boat, Family } from "@/data/types";
-import type { FloodRow, SimResult } from "@/sim/model";
+import {
+  AFT_AT,
+  blowSplit,
+  FORE_AT,
+  FULL_AHEAD_S,
+  KN,
+  NO_CREW,
+  pipeFactor,
+  PLANE_CLA,
+  PLANE_CLMAX,
+  PLANE_RATE,
+  PLANE_RATE_HAND,
+  PLANES,
+  Plant,
+  pumpM3s,
+  REACT_S,
+  SUCTION_LOST,
+  TANK_ARM,
+  surgeDrag,
+  type CrewOrders,
+  type Loss,
+} from "@/sim/crew";
+import { inflowM3s, type FloodRow, type SimResult } from "@/sim/model";
 import { stationRadii } from "@/sim/shape";
 
 /**
  * Fase 4: conseguenze idrostatiche dell'acqua imbarcata. Ricostruzione, non verdetto: il
  * verdetto resta l'indice del modello di danno. Fonti e stato in docs/FONTI-CONSEGUENZE.md.
  *
- *  - Peso: acqua di mare nei locali (curve con aria intrappolata di floodReport), contro
- *    la spinta che l'equipaggio recupera soffiando le zavorre con l'aria compressa.
+ *  - Peso: acqua di mare nei locali, con l'aria intrappolata e la pressione della quota del
+ *    momento, contro la spinta che l'equipaggio recupera soffiando le zavorre e pompando.
  *  - Assetto: in immersione non c'è piano di galleggiamento; il momento raddrizzante è
- *    Δ g BG sin θ, quindi tan θ = Σ wᵢ xᵢ / (Δ BG).
- *  - Quota: velocità limite in caduta con resistenza di forma, massa virtuale 2 Δ.
+ *    Δ g BG sin θ, quindi da fermo tan θ = Σ wᵢ xᵢ / (Δ BG).
+ *  - Moto nel piano verticale: avanzamento, affondata e beccheggio, con resistenza di forma,
+ *    massa virtuale 2 Δ, portanza di scafo e timoni quando il battello cammina.
  *  - Collasso: superata la quota di collasso di calcolo, implosione.
  */
 
@@ -67,6 +90,33 @@ export const EMERGENCY_FRACTION = 0.6;
 export const EMERGENCY_SINK_M = 15;
 /** Assestamento in superficie dopo l'emersione, s (resa). */
 export const SETTLE_S = 20;
+/**
+ * Derivate idrodinamiche dello scafo nudo DARPA SUBOFF nel piano verticale, prove di Roddy (1990)
+ * riportate da Kıyçak e Kınacı (2023, tab. 12): Y'v, N'v, Y'r, N'r, uguali nei due piani perché
+ * lo scafo è di rivoluzione. Adimensionali con ½ρL²U e ½ρL³U. Il SUBOFF è tozzo: per la teoria
+ * dei corpi snelli il momento di Munk va come il volume, quindi si scalano con ∇/L³ (ricostruito).
+ */
+export const HULL_Z_W = -0.005948;
+export const HULL_M_W = 0.012795;
+export const HULL_Z_Q = -0.001811;
+export const HULL_M_Q = -0.001597;
+/** Volume del SUBOFF nudo ricavato dalle misure della tab. 1 (circa 0,70 m³), su L³. */
+export const SUBOFF_FULLNESS = 0.699 / 4.261 ** 3;
+/** Raggio d'inerzia longitudinale, frazione della lunghezza (ipotesi). */
+export const GYRATION = 0.24;
+/** Assetto massimo che l'equipaggio cerca: le regole tedesche fermano la correzione a 10–15°. */
+export const PITCH_ORDER = (10 * Math.PI) / 180;
+/** Oltre questa prua bassa, con acqua a bordo, si fermano i motori (regole d'immersione, §255). */
+export const STOP_PITCH = (-15 * Math.PI) / 180;
+/**
+ * Spinta oltre il peso dell'acqua con cui si risale, t (ipotesi). Le casse si soffiavano solo quanto
+ * serve a far uscire la torretta, e si finiva a galla con i gas di scarico (note ai KTB, Diving).
+ */
+export const SURFACE_LIFT_T = 30;
+/** Quanto l'ingegnere anticipa il beccheggio soffiando, frazione dello smorzamento critico (ipotesi). */
+export const TRIM_DAMPING = 1;
+/** Passo dell'integrazione, s: con 0,1 nessun caso di prova cambia esito, i tempi si spostano di pochi secondi. */
+const STEP_S = 0.25;
 /** Assetto massimo rappresentato, rad. */
 export const PITCH_MAX = (75 * Math.PI) / 180;
 
@@ -84,6 +134,16 @@ export type HydroSample = {
   depth: number;
   /** Velocità verticale, m/s (positiva verso il fondo). */
   vz: number;
+  /** Velocità di avanzamento, m/s. */
+  speed: number;
+  /** Angoli dei timoni, rad: positivo se la coppia spinge in su. */
+  fore: number;
+  aft: number;
+  /** Acqua espulsa dalle pompe: portata, m³/h, e totale, t. */
+  pumpM3h: number;
+  pumpedT: number;
+  /** Riempimento di ogni locale aperto, frazione del volume, nell'ordine di `flood.rows`. */
+  fills: number[];
 };
 
 export type HydroTrack = {
@@ -105,21 +165,10 @@ export type HydroTrack = {
   tFounder: number | null;
   /** Durata reale coperta. */
   span: number;
+  /** Che cosa ha smesso di funzionare, e quando. */
+  losses: Loss[];
+  crew: CrewOrders;
 };
-
-/** Riempimento di un locale (frazione del volume libero) a `minutes` dall'inizio. */
-export function rowFill(row: FloodRow, minutes: number) {
-  const s = row.series;
-  if (!s.length || minutes <= 0) return 0;
-  if (minutes <= s[0].t) return s[0].trapped;
-  for (let i = 1; i < s.length; i++) {
-    if (minutes <= s[i].t) {
-      const u = (minutes - s[i - 1].t) / Math.max(1e-6, s[i].t - s[i - 1].t);
-      return s[i - 1].trapped + u * (s[i].trapped - s[i - 1].trapped);
-    }
-  }
-  return s[s.length - 1].trapped;
-}
 
 export function pAbsBar(depth: number) {
   return Math.max(0, depth) * 0.1005 + 1.013;
@@ -143,40 +192,39 @@ export function pitchOf(momentTm: number, dispT: number, bg: number) {
   return Math.max(-PITCH_MAX, Math.min(PITCH_MAX, a));
 }
 
+type Room = { w: number; fill: number; row: FloodRow; beam: number };
+
 /**
- * Assetto di equilibrio [USNA EN400, cap. 10: in immersione Δ·BG·tan θ = w·x per ogni
- * angolo, B fisso nello scafo]. Peso a prua (x > 0) abbassa la prua: assetto negativo.
- * Ricostruito: il peso aggiunto sotto B (braccio z) raddrizza, Δ BG + Σ w z; l'acqua libera
- * scorre verso la paratia bassa (spostamento i_L / v · tan θ, al più un terzo del locale),
- * il che aumenta il momento. Si risolve per punto fisso.
+ * Momento dei pesi imbarcati a un dato assetto, t·m (positivo a prora) [USNA EN400, cap. 10: in
+ * immersione Δ·BG·tan θ = w·x per ogni angolo, B fisso nello scafo]. Ricostruito: l'acqua
+ * libera scorre verso la paratia bassa (spostamento i_L / v · tan θ, al più un terzo del locale).
  */
-export function trimEquilibrium(parts: { w: number; fill: number; row: FloodRow }[], moment: number, dispT: number, bg: number, r: number) {
-  let righting = dispT * bg;
-  for (const p of parts) righting += p.w * r * (1 - p.fill) * 0.8;
-  let theta = Math.atan(-moment / Math.max(1, righting));
-  for (let k = 0; k < 40; k++) {
-    let m = moment;
-    const tan = Math.tan(theta);
-    for (const p of parts) {
-      if (p.w <= 0 || p.fill > 0.97) continue;
-      const l = p.row.lengthM;
-      const a = Math.acos(Math.max(-1, Math.min(1, 1 - 2 * p.fill)));
-      const b = 2 * p.row.radiusM * Math.sin(a);
-      const v = p.w / (RHO_SEA / 1000);
-      // Verso la paratia bassa: se la prua scende (θ < 0) l'acqua va verso +x.
-      const shift = Math.min(l / 3, ((b * l * l * l) / 12 / Math.max(0.1, v)) * Math.abs(tan));
-      m += p.w * shift * -Math.sign(theta || -moment || 1);
-    }
-    const next = Math.atan(-m / Math.max(1, righting));
-    theta = theta + 0.5 * (next - theta);
+function weightMoment(rooms: Room[], pitch: number) {
+  const tan = Math.abs(Math.tan(pitch));
+  let m = 0;
+  for (const r of rooms) {
+    if (r.w <= 0) continue;
+    m += r.w * r.row.xMid;
+    if (r.fill > 0.97 || tan < 1e-9) continue;
+    const l = r.row.lengthM;
+    const v = r.w / (RHO_SEA / 1000);
+    // Se la prua scende (θ < 0) l'acqua va verso +x.
+    m -= Math.sign(pitch) * r.w * Math.min(l / 3, ((r.beam * l * l * l) / 12 / Math.max(0.1, v)) * tan);
   }
-  return Math.max(-PITCH_MAX, Math.min(PITCH_MAX, theta));
+  return m;
 }
 
-function emptyTrack(boat: Boat, depth: number, t0: number, already: boolean): HydroTrack {
+/** Braccio raddrizzante, t·m per unità di sin θ: Δ·BG più il peso aggiunto sotto B (ricostruito). */
+function rightingTm(rooms: Room[], dispT: number, bg: number, r: number) {
+  return rooms.reduce((s, p) => s + p.w * r * (1 - p.fill) * 0.8, dispT * bg);
+}
+
+const clampTo = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+function emptyTrack(boat: Boat, depth: number, t0: number, already: boolean, crew: CrewOrders): HydroTrack {
   return {
     t0,
-    samples: [{ t: 0, waterT: 0, blownT: 0, netT: 0, momentTm: 0, pitch: 0, depth, vz: 0 }],
+    samples: [{ t: 0, waterT: 0, blownT: 0, netT: 0, momentTm: 0, pitch: 0, depth, vz: 0, speed: 0, fore: 0, aft: 0, pumpM3h: 0, pumpedT: 0, fills: [] }],
     tCollapse: already ? 0 : null,
     tSurface: null,
     surfacedDepth: surfacedDepth(boat),
@@ -185,6 +233,8 @@ function emptyTrack(boat: Boat, depth: number, t0: number, already: boolean): Hy
     afloat: depth <= surfacedDepth(boat) + AFLOAT_M,
     tFounder: null,
     span: 0,
+    losses: [],
+    crew,
   };
 }
 
@@ -200,28 +250,87 @@ export function surfacedDepth(boat: Boat, waterT = 0) {
   return Math.max(0.5, boat.draft - keel) + waterT / tPerM;
 }
 
+/** Quanto manca alla quota di galleggiamento quando il battello si dice emerso: coperta a pelo d'acqua, m. */
+export const AWASH_M = 1;
+
 /**
- * Integra peso, assetto e quota dall'inizio dell'allagamento per `spanS` secondi reali.
- * Il riempimento dei locali segue le curve calcolate alla quota iniziale (non si
- * ricalcola con la discesa: dichiarato).
+ * Le sezioni che escono dall'acqua non galleggiano più: pesano. È questo che ferma un battello che
+ * viene su inclinato e gli rimette in piano lo scafo. Volume ripartito come le sezioni dello scafo.
  */
-export function hydroTrack(boat: Boat, result: SimResult, depth0: number, t0: number, spanS: number): HydroTrack {
-  if (depth0 > boat.collapseM) return emptyTrack(boat, depth0, t0, true);
+export function hullStations(boat: Boat) {
+  const n = 21;
+  const raw = Array.from({ length: n }, (_, i) => {
+    const f = (i + 0.5) / n;
+    const s = stationRadii(boat, f);
+    return { x: (f - 0.5) * boat.loa, r: s.ry, v: s.rx * s.ry };
+  });
+  const sum = raw.reduce((a, s) => a + s.v, 0);
+  return raw.map((s) => ({ ...s, t: (boat.dispSub * s.v) / sum }));
+}
+
+/** Spinta persa dalle parti emerse, t, e suo momento attorno al centro, t·m. */
+export function emergedLoss(st: ReturnType<typeof hullStations>, depth: number, pitch: number) {
+  const sin = Math.sin(pitch);
+  let t = 0;
+  let tm = 0;
+  for (const s of st) {
+    const c = (depth - s.x * sin) / s.r;
+    if (c >= 1) continue;
+    const k = Math.max(-1, c);
+    const lost = (s.t * (Math.acos(k) - k * Math.sqrt(1 - k * k))) / Math.PI;
+    t += lost;
+    tm += lost * s.x;
+  }
+  return { t, tm };
+}
+
+/**
+ * Integra peso, assetto e quota dall'inizio dell'allagamento per `spanS` secondi reali. Con
+ * `crew` l'equipaggio pompa, governa e mette in moto; senza, soffia soltanto e il battello è fermo.
+ */
+export function hydroTrack(boat: Boat, result: SimResult, depth0: number, t0: number, spanS: number, crew: CrewOrders = NO_CREW): HydroTrack {
+  if (depth0 > boat.collapseM) return emptyTrack(boat, depth0, t0, true, crew);
   const rows = result.flood.rows;
-  if (result.flood.dry || !rows.length || spanS <= 0) return emptyTrack(boat, depth0, t0, false);
+  if (result.flood.dry || !rows.length || spanS <= 0) return emptyTrack(boat, depth0, t0, false, crew);
   const disp = boat.dispSub;
   const bg = BG_M[boat.family].m;
-  const mVirt = 2 * disp * 1000;
+  const kg = disp * 1000;
+  const mSurge = 1.05 * kg;
+  const mHeave = 2 * kg;
+  const inertia = 2 * kg * (GYRATION * boat.loa) ** 2;
+  const slender = disp / (RHO_SEA / 1000) / boat.loa ** 3 / SUBOFF_FULLNESS;
+  const qL2 = 0.5 * RHO_SEA * boat.loa ** 2 * slender;
+  const crossflow = 0.5 * RHO_SEA * CD_SIDE * boat.loa * boat.beam;
+  const pitchDrag = (0.5 * RHO_SEA * CD_SIDE * boat.beam * boat.loa ** 4) / 32;
+  const surge = surgeDrag(boat);
+  const uMax = boat.speedSub * KN;
+  const planes = PLANES[boat.family];
+  const plant = new Plant(result);
+  const stations = hullStations(boat);
   const steps = 800;
   const dt = spanS / steps;
   const out: HydroSample[] = [];
   let top = surfacedDepth(boat);
   let depth = depth0;
+  let u = crew.drive ? Math.min(uMax, crew.speedKn * KN) : 0;
+  let w = 0;
+  let q = 0;
+  let pitch = 0;
   let vz = 0;
   let blown = 0;
+  let fore = 0;
+  let aft = 0;
+  let pumped = 0;
+  let fullAhead = 0;
+  /** Momento della spinta soffiata, t·m: l'aria va da una cassa all'altra al ritmo di soffiatura. */
+  let air = 0;
+  const vol = rows.map(() => 0);
   let tCollapse: number | null = null;
   let tSurface: number | null = null;
   let emergency = false;
+  let stopped = false;
+  let hurry = false;
+  let broke = false;
   // Battello sorpreso in superficie: le casse sono già vuote. Galleggia finché l'acqua non
   // consuma la riserva di spinta (dislocamento immerso meno emerso), poi affonda e non ha
   // altra aria utile da soffiare: la spinta delle casse c'era già tutta.
@@ -230,60 +339,180 @@ export function hydroTrack(boat: Boat, result: SimResult, depth0: number, t0: nu
   const lift = depth0 - top;
   const bml = (0.7 * boat.beam * boat.loa ** 3) / 12 / (boat.dispSurf / (RHO_SEA / 1000));
   let tFounder: number | null = null;
+  const rate = rows.map(() => 0);
+
+  /** Portata delle pompe spartita fra i locali, m³/s: prima le falle più piccole, che si possono vincere. */
+  const share = (inflow: number[]) => {
+    rate.fill(0);
+    let left = 1;
+    const order = rows.map((_, i) => i).sort((a, b) => inflow[a] - inflow[b]);
+    for (const i of order) {
+      if (left <= 0) break;
+      const far = rows[i].id !== "centrale" && Math.abs(pitch) > SUCTION_LOST;
+      const cap = far ? 0 : pumpM3s(boat.family, depth) * pipeFactor(rows[i].xMid, depth);
+      if (cap <= 0) continue;
+      // A sentina quasi asciutta la pompa segue l'acqua che entra; altrimenti lavora a piena portata.
+      const use = Math.min(cap * left, vol[i] > 0.02 * rows[i].volumeM3 ? cap : inflow[i]);
+      rate[i] = use;
+      left -= use / cap;
+    }
+  };
+
   for (let k = 0; k <= steps; k++) {
     const t = k * dt;
-    let water = 0;
-    let moment = 0;
-    const parts: { w: number; fill: number; row: FloodRow }[] = [];
-    for (const r of rows) {
-      const fill = rowFill(r, t / 60);
-      const w = fill * r.volumeM3 * (RHO_SEA / 1000);
-      water += w;
-      moment += w * r.xMid;
-      parts.push({ w, fill, row: r });
-    }
+    const rooms: Room[] = rows.map((row, i) => {
+      const fill = vol[i] / row.volumeM3;
+      const half = Math.acos(clampTo(1 - 2 * fill, -1, 1));
+      return { row, fill, w: vol[i] * (RHO_SEA / 1000), beam: 2 * row.radiusM * Math.sin(half) };
+    });
+    let water = rooms.reduce((s, r) => s + r.w, 0);
+    const moment = rooms.reduce((s, r) => s + r.w * r.row.xMid, 0);
+    if (crew.pumps || crew.drive) plant.update(rooms.map((r) => r.fill), t);
+    const pumping = crew.pumps && plant.pumps && t >= REACT_S;
+    if (pumping) share(rows.map((r, i) => inflowM3s(r.holeCm2 / 1e4, r.volumeM3, vol[i], depth)));
+    else rate.fill(0);
+    const sample = (): HydroSample => ({
+      t,
+      waterT: water,
+      blownT: blown,
+      netT: water - blown,
+      momentTm: moment,
+      pitch,
+      depth,
+      vz,
+      speed: u,
+      fore,
+      aft,
+      pumpM3h: rate.reduce((s, r) => s + r, 0) * 3600,
+      pumpedT: pumped,
+      fills: rooms.map((r) => r.fill),
+    });
+    const flood = (h: number) => {
+      water = 0;
+      rows.forEach((r, i) => {
+        const got = vol[i] + inflowM3s(r.holeCm2 / 1e4, r.volumeM3, vol[i], depth) * h;
+        const sent = Math.min(got, rate[i] * h);
+        pumped += sent * (RHO_SEA / 1000);
+        vol[i] = got - sent;
+        rooms[i].w = vol[i] * (RHO_SEA / 1000);
+        water += rooms[i].w;
+      });
+    };
+
     if (afloat && tFounder === null) {
       if (water <= reserve) {
         // Il pelo dell'acqua raddrizza: assetto dal braccio metacentrico longitudinale.
-        out.push({ t, waterT: water, blownT: 0, netT: 0, momentTm: moment, pitch: pitchOf(-moment, boat.dispSurf + water, bml), depth: surfacedDepth(boat, water) + lift, vz: 0 });
         depth = surfacedDepth(boat, water) + lift;
+        pitch = pitchOf(-moment, boat.dispSurf + water, bml);
+        vz = 0;
+        u = 0;
+        out.push({ ...sample(), netT: 0 });
+        const n = Math.max(1, Math.ceil(dt / 0.5));
+        for (let j = 0; j < n; j++) flood(dt / n);
         continue;
       }
       tFounder = t;
       blown = reserve;
     }
     // L'equipaggio soffia dopo un ritardo. Con danno contenuto compensa il peso e resta
-    // sotto (in caccia non si emerge per scelta). Soffia tutto ciò che casse e aria
-    // consentono quando il modello impone l'emersione (grave o perdita) oppure quando non
-    // riesce più a tenere la quota: acqua oltre EMERGENCY_FRACTION della spinta
-    // recuperabile, o battello sceso di EMERGENCY_SINK_M. Ipotesi di condotta, dichiarata.
-    if (t > BLOW_DELAY_S && !afloat) {
-      const cap = blowCapacityT(boat, depth);
-      if (water > EMERGENCY_FRACTION * cap || depth > depth0 + EMERGENCY_SINK_M) emergency = true;
-      const goal = result.forcedSurface || emergency ? cap : Math.min(cap, water);
-      blown = Math.min(goal, Math.max(blown, Math.min(goal, blown + BLOW_RATE_TPS * dt)));
-    }
-    const net = water - blown;
-    const pitch = trimEquilibrium(parts, moment, disp + water, bg, boat.phDiameter / 2);
-    out.push({ t, waterT: water, blownT: blown, netT: net, momentTm: moment, pitch, depth, vz });
+    // sotto (in caccia non si emerge per scelta), sfiatando quando le pompe alleggeriscono.
+    // Soffia tutto ciò che casse e aria consentono quando il modello impone l'emersione (grave
+    // o perdita) oppure quando non riesce più a tenere la quota: acqua oltre EMERGENCY_FRACTION
+    // della spinta recuperabile, o battello sceso di EMERGENCY_SINK_M. Ipotesi di condotta.
+    const blowing = t > BLOW_DELAY_S && !afloat;
+    const cap = blowCapacityT(boat, depth);
+    if (blowing && (water > EMERGENCY_FRACTION * cap || depth > depth0 + EMERGENCY_SINK_M)) emergency = true;
+    const surfacing = result.forcedSurface || emergency;
+    out.push(sample());
     top = surfacedDepth(boat, water);
-    // Sottopassi: Eulero esplicito stabile solo con passi brevi rispetto al tempo di
-    // rilassamento della velocità (qualche secondo).
-    const sub = Math.max(1, Math.ceil(dt / 0.1));
+
+    // Sottopassi: Eulero semi-implicito stabile solo con passi brevi rispetto al tempo di
+    // rilassamento delle velocità (qualche secondo).
+    const sub = Math.max(1, Math.ceil(dt / STEP_S));
     const h = dt / sub;
-    const area = dragArea(boat, pitch);
+    const righting = rightingTm(rooms, disp + water, bg, boat.phDiameter / 2) * 1000 * G;
+    const planeRate = plant.power ? PLANE_RATE : PLANE_RATE_HAND;
     for (let j = 0; j < sub; j++) {
-      const drag = 0.5 * RHO_SEA * area * vz * Math.abs(vz);
-      vz += ((net * 1000 * G - drag) / mVirt) * h;
+      flood(h);
+      if (blowing) {
+        // Chi governa soffia quanto basta a risalire e tiene il resto per l'assetto; se il battello
+        // continua a scendere, o se nessuno governa, soffia tutto.
+        // Rotta la superficie, le casse si vuotano del tutto con i gas di scarico.
+        const enough = crew.drive && !broke && depth <= depth0 + EMERGENCY_SINK_M ? water + SURFACE_LIFT_T : cap;
+        const goal = Math.min(cap, surfacing ? enough : water);
+        blown += clampTo(goal - blown, surfacing ? 0 : -BLOW_RATE_TPS * h, BLOW_RATE_TPS * h);
+      }
+      const emerged = afloat && tFounder === null ? { t: 0, tm: 0 } : emergedLoss(stations, depth, pitch);
+      if (emerged.t > 1) broke = true;
+      const net = (water - blown + emerged.t) * 1000 * G;
+      let tm = weightMoment(rooms, pitch);
+      if (crew.drive && blowing) {
+        const stiff = righting / 1000 / G;
+        const goal = blowSplit(boat, blown, tm - stiff * (pitch - (surfacing ? PITCH_ORDER : 0)) - TRIM_DAMPING * Math.sqrt((stiff * inertia) / 1000 / G) * q).momentTm;
+        const step = BLOW_RATE_TPS * TANK_ARM * boat.loa * h;
+        air += clampTo(goal - air, -step, step);
+        tm -= air;
+      }
+      tm += emerged.tm;
+
+      // Ordini: motori e timoni.
+      let thrust = 0;
+      const err = surfacing ? depth - top : depth - depth0;
+      if (crew.drive && t >= REACT_S) {
+        // Per risalire si tiene la prua alta fin quasi in superficie; a quota si smorza anche la velocità.
+        const damp = surfacing ? 0 : 1;
+        const order = clampTo(0.02 * err + 0.15 * damp * vz, -PITCH_ORDER, PITCH_ORDER);
+        const at = plant.station && plant.aft ? clampTo(-(2 * (order - pitch) - 14 * q), -planes.aftUp, planes.aftDown) : 0;
+        const fo = plant.station && plant.fore ? clampTo(0.1 * err + 0.6 * damp * vz, -planes.foreMax, planes.foreMax) : 0;
+        aft += clampTo(at - aft, -planeRate * h, planeRate * h);
+        fore += clampTo(fo - fore, -planeRate * h, planeRate * h);
+        // Prua molto bassa con acqua a bordo: motori fermi. Pesante, appoppato o fuori quota:
+        // tutta forza. Altrimenti si resta all'andatura di prima, per non farsi sentire.
+        stopped = pitch < (stopped ? STOP_PITCH / 2 : STOP_PITCH);
+        if (surfacing || err > 2 || Math.abs(pitch) > 0.14) hurry = true;
+        else if (err < 0.5 && Math.abs(pitch) < 0.05) hurry = false;
+        const full = hurry && fullAhead < FULL_AHEAD_S;
+        if (full) fullAhead += h;
+        // In emersione, quando già sale, si passa a tre quarti di forza (regole d'immersione, §205).
+        const cruise = Math.min(uMax, crew.speedKn * KN);
+        const ordered = full ? Math.max(cruise, (surfacing && vz < 0 ? 0.75 : 1) * uMax) : cruise;
+        if (plant.motors && !stopped) thrust = surge * ordered ** 2;
+      } else if (crew.drive && plant.motors) thrust = surge * Math.min(uMax, crew.speedKn * KN) ** 2;
+
+      // Forze nel riferimento del battello: x a prora, z in basso, assetto positivo a prua alta.
+      const sin = Math.sin(pitch);
+      const cos = Math.cos(pitch);
+      const dyn = 0.5 * RHO_SEA * u * Math.abs(u);
+      const lift = (area: number, x: number, angle: number) =>
+        dyn * area * clampTo(PLANE_CLA * (angle + (w - x * q) / Math.max(0.5, Math.abs(u))), -PLANE_CLMAX, PLANE_CLMAX);
+      const xf = FORE_AT * boat.loa;
+      const xa = AFT_AT * boat.loa;
+      const lf = crew.drive && plant.fore ? lift(planes.fore, xf, fore) : 0;
+      const la = crew.drive && plant.aft ? lift(planes.aft, xa, aft) : 0;
+      const fz = net * cos + qL2 * (Math.abs(u) * HULL_Z_W * w + u * HULL_Z_Q * boat.loa * q) - crossflow * w * Math.abs(w) - lf - la;
+      const my =
+        -tm * 1000 * G * cos -
+        righting * sin +
+        qL2 * boat.loa * (u * HULL_M_W * w + Math.abs(u) * HULL_M_Q * boat.loa * q) -
+        pitchDrag * q * Math.abs(q) +
+        lf * xf +
+        la * xa;
+      u += ((thrust - net * sin - surge * u * Math.abs(u)) / mSurge) * h;
+      w += ((fz + mSurge * u * q) / mHeave) * h;
+      q += (my / inertia) * h;
+      pitch += q * h;
+      if (Math.abs(pitch) > PITCH_MAX) {
+        pitch = Math.sign(pitch) * PITCH_MAX;
+        q = 0;
+      }
+      vz = w * cos - u * sin;
       depth += vz * h;
       if (depth >= boat.collapseM) {
         depth = boat.collapseM;
         tCollapse = t + (j + 1) * h;
         break;
       }
-      if (depth <= top && !afloat) {
-        depth = top;
-        vz = 0;
+      if (depth <= top + AWASH_M && !afloat) {
         tSurface = t + (j + 1) * h;
         break;
       }
@@ -291,7 +520,7 @@ export function hydroTrack(boat: Boat, result: SimResult, depth0: number, t0: nu
     // L'evento (collasso o emersione) cade fra due campioni: si registra all'istante esatto.
     const tEvent = tCollapse ?? tSurface;
     if (tEvent !== null) {
-      out.push({ t: tEvent, waterT: water, blownT: blown, netT: net, momentTm: moment, pitch, depth, vz });
+      out.push({ ...sample(), t: tEvent, vz: tSurface !== null ? 0 : vz });
       break;
     }
   }
@@ -301,11 +530,14 @@ export function hydroTrack(boat: Boat, result: SimResult, depth0: number, t0: nu
   if (tSurface !== null) {
     const s0 = out[out.length - 1];
     const target = pitchOf(-s0.momentTm, boat.dispSurf + s0.waterT, bml);
+    const end = surfacedDepth(boat, s0.waterT);
     for (let k = 1; k <= 20; k++) {
-      const u = k / 20;
-      const e = u * u * (3 - 2 * u);
-      out.push({ ...s0, t: tSurface + u * SETTLE_S, pitch: s0.pitch + (target - s0.pitch) * e, vz: 0 });
+      const v = k / 20;
+      const e = v * v * (3 - 2 * v);
+      const mix = (a: number, b: number) => a + (b - a) * e;
+      out.push({ ...s0, t: tSurface + v * SETTLE_S, pitch: mix(s0.pitch, target), depth: mix(s0.depth, end), speed: mix(s0.speed, 0), fore: mix(s0.fore, 0), aft: mix(s0.aft, 0), pumpM3h: 0, vz: 0 });
     }
+    top = end;
   }
   const last = out[out.length - 1];
   return {
@@ -319,6 +551,8 @@ export function hydroTrack(boat: Boat, result: SimResult, depth0: number, t0: nu
     afloat,
     tFounder,
     span: tCollapse ?? (tSurface !== null ? tSurface + SETTLE_S : last.t),
+    losses: plant.losses,
+    crew,
   };
 }
 
@@ -326,53 +560,57 @@ export function hydroTrack(boat: Boat, result: SimResult, depth0: number, t0: nu
 export function hydroAt(track: HydroTrack, tReal: number): HydroSample {
   const s = track.samples;
   const t = tReal - track.t0;
-  if (t <= s[0].t) return { ...s[0], pitch: 0, waterT: 0, netT: 0, blownT: 0, vz: 0 };
-  for (let i = 1; i < s.length; i++) {
-    if (t <= s[i].t) {
-      const u = (t - s[i - 1].t) / Math.max(1e-9, s[i].t - s[i - 1].t);
-      const a = s[i - 1];
-      const b = s[i];
-      const l = (x: number, y: number) => x + u * (y - x);
-      return {
-        t,
-        waterT: l(a.waterT, b.waterT),
-        blownT: l(a.blownT, b.blownT),
-        netT: l(a.netT, b.netT),
-        momentTm: l(a.momentTm, b.momentTm),
-        pitch: l(a.pitch, b.pitch),
-        depth: l(a.depth, b.depth),
-        vz: l(a.vz, b.vz),
-      };
-    }
+  if (t <= s[0].t) return { ...s[0], pitch: 0, waterT: 0, netT: 0, blownT: 0, vz: 0, pumpM3h: 0, fills: s[0].fills.map(() => 0) };
+  const last = s[s.length - 1];
+  if (t >= last.t) return last;
+  // I campioni sono in ordine: ricerca per bisezione.
+  let lo = 0;
+  let hi = s.length - 1;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (s[m].t < t) lo = m;
+    else hi = m;
   }
-  return s[s.length - 1];
+  const a = s[lo];
+  const b = s[hi];
+  const u = (t - a.t) / Math.max(1e-9, b.t - a.t);
+  const l = (x: number, y: number) => x + u * (y - x);
+  return {
+    t,
+    waterT: l(a.waterT, b.waterT),
+    blownT: l(a.blownT, b.blownT),
+    netT: l(a.netT, b.netT),
+    momentTm: l(a.momentTm, b.momentTm),
+    pitch: l(a.pitch, b.pitch),
+    depth: l(a.depth, b.depth),
+    vz: l(a.vz, b.vz),
+    speed: l(a.speed, b.speed),
+    fore: l(a.fore, b.fore),
+    aft: l(a.aft, b.aft),
+    pumpM3h: l(a.pumpM3h, b.pumpM3h),
+    pumpedT: l(a.pumpedT, b.pumpedT),
+    fills: a.fills.map((f, i) => l(f, b.fills[i])),
+  };
 }
 
 /** Riempimenti dei locali a un tempo reale dal lancio. Dopo l'implosione, tutto pieno. */
 export function rowFills(track: HydroTrack, result: SimResult, tReal: number) {
-  const t = tReal - track.t0;
-  const crushed = track.tCollapse !== null && t >= track.tCollapse;
-  return result.flood.rows.map((r) => (crushed ? 0.97 : rowFill(r, Math.min(t, track.span) / 60)));
+  const crushed = track.tCollapse !== null && tReal - track.t0 >= track.tCollapse;
+  const { fills } = hydroAt(track, tReal);
+  return result.flood.rows.map((_, i) => (crushed ? 0.97 : (fills[i] ?? 0)));
 }
 
 /**
  * Cloro nel locale batterie, 0–1 (intensità di resa): compare quando l'acqua di mare
- * raggiunge le celle sotto il pagliolo e cresce nei minuti successivi.
+ * raggiunge le celle sotto il pagliolo e cresce nei minuti successivi. `row` è l'indice in `flood.rows`.
  */
 export const CELLS_WET_FILL = 0.12;
 export const CHLORINE_RAMP_S = 120;
-export function chlorineAt(row: FloodRow, track: HydroTrack, tReal: number) {
-  const t = Math.max(0, Math.min(tReal - track.t0, track.span));
-  if (rowFill(row, t / 60) < CELLS_WET_FILL) return 0;
-  // Istante in cui l'acqua ha raggiunto le celle.
-  let lo = 0;
-  let hi = t;
-  for (let i = 0; i < 30; i++) {
-    const m = (lo + hi) / 2;
-    if (rowFill(row, m / 60) < CELLS_WET_FILL) lo = m;
-    else hi = m;
-  }
-  return Math.min(1, 0.25 + (t - hi) / CHLORINE_RAMP_S);
+export function chlorineAt(row: number, track: HydroTrack, tReal: number) {
+  const t = clampTo(tReal - track.t0, 0, track.span);
+  const wet = track.samples.find((s) => (s.fills[row] ?? 0) >= CELLS_WET_FILL);
+  if (!wet || t < wet.t) return 0;
+  return Math.min(1, 0.25 + (t - wet.t) / CHLORINE_RAMP_S);
 }
 
 /** Fase dell'implosione: (t − t_collasso) / durata, oppure −1 se non c'è (o non ancora). */

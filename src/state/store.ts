@@ -21,6 +21,8 @@ export const DEFAULT_INPUT: SimInput = {
   applyDrift: false,
   armWindow: 8,
   era: "1941",
+  pumps: true,
+  drive: true,
 };
 
 export type SavedCase = {
@@ -123,6 +125,8 @@ function sanitize(raw: unknown): SimInput {
     applyDrift: Boolean(o.applyDrift),
     armWindow: num(o.armWindow, d.armWindow, 0, 30),
     era,
+    pumps: o.pumps !== false,
+    drive: o.drive !== false,
   };
 }
 

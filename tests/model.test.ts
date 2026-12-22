@@ -21,6 +21,8 @@ function base(p: Partial<SimInput> = {}): SimInput {
     applyDrift: false,
     armWindow: 8,
     era: "1941",
+    pumps: true,
+    drive: true,
     ...p,
   };
 }

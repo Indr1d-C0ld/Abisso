@@ -37,14 +37,15 @@ Codice: `src/sim/hydrostatics.ts`, resa in `src/render/effects/Flooding.tsx` e
   della spinta recuperabile o se il battello è sceso di 15 m. Senza questa regola U-99,
   U-110, U-175 e U-505 nel modello affondavano; nella storia emersero.
 - Altre classi: aria scalata con il dislocamento (stima). Ritardo di 25 s e rateo di
-  2 t/s per la soffiatura: ipotesi di resa. Il riempimento dei locali non si ricalcola
-  con la discesa; pompe di sentina e timoni non sono modellati.
+  2 t/s per la soffiatura: ipotesi di resa. Dal 23/12/2026 il riempimento dei locali
+  segue la quota, e l'equipaggio usa pompe, timoni e motori: vedi `FONTI-POMPE-TIMONI.md`.
 
 ## Velocità di caduta
 
 - **Jones, Cincotta & Walker, NASA TR 1969**, fig. 10 — verificato: cilindro a
   Re 10⁶–10⁷, Cd ≈ 0,52–0,54. Di punta: 0,3, stima.
 - **Ricostruito**: v = √(2 (W − B) / (ρ Cd A)), massa virtuale 2 Δ (come Fase 3b).
+  Dal 23/12/2026 il moto è integrato con avanzamento e beccheggio (`FONTI-POMPE-TIMONI.md`).
 - **Rule (2018)**, *Why the USS Scorpion Was Lost* — verificato: lo Scorpion scese a una
   media di 0,36 m/s per quasi 22 minuti prima dell'implosione (peso netto piccolo); con
   due o tre locali aperti il modello dà 3–5 m/s.

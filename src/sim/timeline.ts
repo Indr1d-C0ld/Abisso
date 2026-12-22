@@ -5,7 +5,7 @@ import { CYCLE_PERIOD, CYCLE_RADIUS, migrationFirst, migrationProfile } from "@/
 import { boatById } from "@/data/boats";
 import { fallAt, trackDir } from "@/sim/airdrop";
 import { DROP_MPS, FALL_S } from "@/sim/fall";
-import { hydroTrack, IMPLOSION_BUBBLE_S, IMPLOSION_S, type HydroTrack } from "@/sim/hydrostatics";
+import { hydroTrack, IMPLOSION_BUBBLE_S, IMPLOSION_S, rowFills, type HydroTrack } from "@/sim/hydrostatics";
 
 /**
  * Linea del tempo della ricostruzione, derivata dal risultato del modello.
@@ -83,7 +83,18 @@ const AIR_SCREEN_S = 9;
 /** Durate a schermo dei segmenti, secondi. */
 const SCREEN = { discesa: 8, onda: 4.5, bolla: 7, allagamento: 8, implosione: 3.5 } as const;
 
+/** Ricostruzioni già fatte: scena, barra e report chiedono tutti la stessa. */
+const built = new WeakMap<SimResult, WeakMap<SimInput, Timeline>>();
+
 export function buildTimeline(input: SimInput, result: SimResult): Timeline {
+  let known = built.get(result);
+  if (!known) built.set(result, (known = new WeakMap()));
+  let timeline = known.get(input);
+  if (!timeline) known.set(input, (timeline = compose(input, result)));
+  return timeline;
+}
+
+function compose(input: SimInput, result: SimResult): Timeline {
   const weapon = weaponById(input.weaponId);
   const sink = Math.max(0.4, weapon.sinkMps);
   const surfaceY = input.axisDepth;
@@ -144,7 +155,7 @@ export function buildTimeline(input: SimInput, result: SimResult): Timeline {
   const tAfter = segments[segments.length - 1].t1;
   const worst = result.flood.rows.reduce((m, r) => Math.max(m, r.minTrapped), 0);
   // L'allagamento finisce prima se il battello emerge o supera la quota di collasso.
-  const hydro = hydroTrack(boat, result, input.axisDepth, tAfter, worst * 60);
+  const hydro = hydroTrack(boat, result, input.axisDepth, tAfter, worst * 60, input);
   if (!result.flood.dry && hydro.span > 0) {
     push("allagamento", "Allagamento", tAfter, tAfter + hydro.span, SCREEN.allagamento);
   }
@@ -255,20 +266,12 @@ export function firstCollapse(track: ChargeTrack) {
   return track.yield === "full" && track.periodS > 0 ? track.tEnd + track.periodS : null;
 }
 
-/** Frazione del locale peggiore allagata al tempo reale t (curva con aria intrappolata). */
+/** Frazione del locale peggiore allagata al tempo reale t (con aria intrappolata). */
 export function floodFraction(result: SimResult, tl: Timeline, t: number) {
   const seg = tl.segments.find((s) => s.id === "allagamento");
-  if (!seg || result.flood.dry || !result.flood.series.length) return 0;
-  const minutes = Math.max(0, (t - seg.t0) / 60);
-  const s = result.flood.series;
-  if (minutes <= s[0].t) return s[0].trapped;
-  for (let i = 1; i < s.length; i++) {
-    if (minutes <= s[i].t) {
-      const u = (minutes - s[i - 1].t) / Math.max(1e-6, s[i].t - s[i - 1].t);
-      return s[i - 1].trapped + u * (s[i].trapped - s[i - 1].trapped);
-    }
-  }
-  return s[s.length - 1].trapped;
+  if (!seg || result.flood.dry) return 0;
+  const i = result.flood.rows.findIndex((r) => r.name === result.flood.worstName);
+  return rowFills(tl.hydro, result, t)[i] ?? 0;
 }
 
 /**

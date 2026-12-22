@@ -29,6 +29,15 @@ export function lapse(s: number) {
   return s < 120 ? `${n(s, 0)} s` : `${n(s / 60, 1)} min`;
 }
 
+const holding = (c: { pumps: boolean; drive: boolean }) =>
+  c.pumps && c.drive
+    ? "L'equipaggio pompa, governa con timoni e motori, compensa con l'aria"
+    : c.pumps
+      ? "L'equipaggio pompa e compensa con l'aria"
+      : c.drive
+        ? "L'equipaggio governa con timoni e motori, compensa con l'aria"
+        : "L'equipaggio compensa con l'aria";
+
 export function fateOf(input: SimInput, result: SimResult, tl: Timeline): Fate {
   const boat = boatById(input.boatId);
   const h = tl.hydro;
@@ -57,7 +66,7 @@ export function fateOf(input: SimInput, result: SimResult, tl: Timeline): Fate {
     return { ...base, kind: "implode", short: `Affonda in ${lapse(h.tFounder)}`, line: `affonda dalla superficie dopo ${lapse(h.tFounder)}`, long: `Sorpreso a galla, il battello consuma la riserva di spinta in ${lapse(h.tFounder)} e affonda: ${water} t d'acqua a bordo.` };
   if (h.afloat)
     return { ...base, kind: "quota", short: "Resta a galla", line: "imbarca acqua ma resta a galla", long: `Il battello resta in superficie con ${water} t d'acqua a bordo dopo ${lapse(h.span)}: la riserva di spinta non è finita, ma immergersi non può più.` };
-  return { ...base, kind: "quota", short: "Resta a quota", line: "compensa con l'aria e resta a quota", long: `L'equipaggio compensa con l'aria e resta a quota: ${water} t d'acqua dopo ${lapse(h.span)}.` };
+  return { ...base, kind: "quota", short: "Resta a quota", line: "resta a quota", long: `${holding(h.crew)} e il battello resta a quota: ${water} t d'acqua dopo ${lapse(h.span)}.` };
 }
 
 /** Perché quel verdetto: due frasi, con le distanze che contano. */

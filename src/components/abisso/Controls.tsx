@@ -123,6 +123,17 @@ export function Controls({
       </fieldset>
 
       <fieldset className="group">
+        <legend>Reazione dell’equipaggio</legend>
+        <label className="check">
+          <input type="checkbox" checked={input.pumps} onChange={(e) => patch({ pumps: e.target.checked })} /> Pompe di sentina
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={input.drive} onChange={(e) => patch({ drive: e.target.checked })} /> Timoni di profondità e motori
+        </label>
+        <p className="note">L’aria alle casse si soffia comunque. Spenti, il battello è alla deriva: il confronto è nel report, in «Danni».</p>
+      </fieldset>
+
+      <fieldset className="group">
         <legend>Colpi pronti</legend>
         <div className="chips tight">
           {PRESETS.map((p) => (
