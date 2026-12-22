@@ -1,3 +1,4 @@
+import { FALL_S } from "@/sim/fall";
 import { boatById } from "@/data/boats";
 import { batteryReport, type BatteryReport } from "@/data/batteries";
 import type { Boat, PatternId, SimInput, Weapon } from "@/data/types";
@@ -393,6 +394,11 @@ export function patternPoints(id: PatternId, spacing: number) {
     ];
   }
   if (id === "line5") return Array.from({ length: 5 }, (_, i) => ({ x: (i - 2) * spacing, z: 0, depthAdd: 0 }));
+  // Fila sganciata in volo: la prima bomba è la più indietro sulla rotta.
+  if (id.startsWith("stick")) {
+    const count = Number(id.slice(5));
+    return Array.from({ length: count }, (_, i) => ({ x: (i - (count - 1) / 2) * spacing, z: 0, depthAdd: 0 }));
+  }
   if (id === "line10") return Array.from({ length: 10 }, (_, i) => ({ x: (i - 4.5) * spacing, z: 0, depthAdd: 0 }));
   if (id === "hedgehog") {
     const r = 18.5;
@@ -543,14 +549,22 @@ function zonePoint(boat: Boat, t: number, kind: (typeof ZONES)[number]["kind"]) 
 }
 
 /** Dove e come scoppia ogni carica dello schema. */
-export function fireCharges(input: SimInput, boat: Boat, weapon: Weapon, driftM: number): ChargeResult[] {
+export function fireCharges(
+  input: SimInput,
+  boat: Boat,
+  weapon: Weapon,
+  driftM: number,
+  /** Dispersione della singola carica, m. Solo per la probabilità di colpo. */
+  scatter?: () => [number, number],
+): ChargeResult[] {
   const energy = chargeEnergy(weapon);
   const contact = weapon.kind === "contact";
   const top = boatTop(boat);
   return patternPoints(input.pattern, input.spacing).map((p, i) => {
     const [rx, rz] = rotate(p.x, p.z, input.heading);
-    const x = rx + input.missX - driftM;
-    const z = rz + input.missZ;
+    const [sx, sz] = scatter ? scatter() : [0, 0];
+    const x = rx + input.missX - driftM + sx;
+    let z = rz + input.missZ + sz;
     const setDepth = input.burstDepth + p.depthAdd;
     const yFuze = input.axisDepth - setDepth;
     let y = yFuze;
@@ -571,6 +585,16 @@ export function fireCharges(input: SimInput, boat: Boat, weapon: Weapon, driftM:
           reason = "Urto sullo scafo. Spoletta a contatto: scoppio sulla lamiera.";
           break;
         }
+      }
+    } else if (weapon.kind === "air") {
+      // La spoletta idrostatica vuole acqua sopra di sé: sulla coperta non scatta. La bomba
+      // scivola in mare dal lato più vicino e scoppia lì accanto, alla sua quota (ipotesi).
+      for (let yy = top + 0.4; over && yy > yFuze; yy -= 0.25) {
+        if (!intersectsHull(boat, input.era, x, yy, z)) continue;
+        const s = stationRadii(boat, clamp(x / boat.loa + 0.5, 0, 1));
+        z = (z < 0 ? -1 : 1) * (s.rx + 0.5);
+        reason = "Cade sul battello: la spoletta idrostatica non scatta fuori dall'acqua. Scivola in mare accanto allo scafo e scoppia alla sua quota.";
+        break;
       }
     } else if (yFuze < top + 0.3) {
       const yStart = top + 0.4;
@@ -730,7 +754,7 @@ export function evaluate(input: SimInput): SimResult {
     hydrostatic
       ? "Questa quota supera il collasso di calcolo. Il battello è già perso per pressione ambiente: la carica, se arriva, lavora su uno scafo che non ha più riserva."
       : `Precarico ${n(preload * 100, 0)}% del collasso. La scala di quota vale ${n(depthS, 2)} rispetto al VIIC di riferimento a 75 m; la scala di scafo (lamiera / diametro) vale ${n(hullS, 2)}.`,
-    `Discesa ${n(sinkTimeS, 0)} s a ${n(weapon.sinkMps, 1)} m/s. Il bersaglio, se la deriva è attiva, percorre ${n(driftM, 0)} m verso prua nel frattempo. Scoppi pieni: ${nFull}. Urti senza bolla: ${nMech}. Colpi a vuoto: ${nNone}.`,
+    `${weapon.kind === "air" ? `Sganciate in volo, le bombe cadono per ${n(FALL_S, 1)} s ed entrano in acqua. ` : ""}Discesa ${n(sinkTimeS, 0)} s a ${n(weapon.sinkMps, 1)} m/s. Il bersaglio, se la deriva è attiva, percorre ${n(driftM, 0)} m verso prua nel frattempo. Scoppi pieni: ${nFull}. Urti senza bolla: ${nMech}. Colpi a vuoto: ${nNone}.`,
     worst
       ? `Compartimento più esposto: ${worst.name}, indice ${n(worst.severity, 2)} (${worst.level}). ${worst.note}`
       : "",

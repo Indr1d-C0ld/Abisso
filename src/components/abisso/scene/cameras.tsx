@@ -161,7 +161,7 @@ function guidedShots(timeline: Timeline, loa: number) {
       // Prima lo squarcio, da vicino; poi si allarga su assetto e quota.
       close3 ?? { p: v(L * 0.15, under(L * 0.12), side * L * 1.35), t: v(0, 0, 0) },
       // Se il battello viene a galla si finisce vicino, bassi sull'acqua, di tre quarti.
-      timeline.hydro.tSurface !== null
+      timeline.hydro.tSurface !== null || timeline.hydro.afloat
         ? { p: v(L * 0.62, 7.5, side * L * 0.72), t: v(L * 0.04, 1.5, 0) }
         : { p: v(-L * 0.2, L * 0.2, side * L * 1.5), t: v(0, 0, 0) },
     ],
@@ -170,7 +170,39 @@ function guidedShots(timeline: Timeline, loa: number) {
       { p: v(L * 0.22, L * 0.08, side * L * 0.9), t: v(0, 0, 0) },
     ],
   };
+  const air = timeline.tracks[0]?.air;
+  if (air) Object.assign(table, airShots(timeline, L, B, side, air.dir));
   return table;
+}
+
+/**
+ * Attacco aereo: dal pelo dell'acqua l'aereo che arriva e le bombe che cadono; sott'acqua per
+ * l'onda; di nuovo fuori per le colonne.
+ */
+function airShots(timeline: Timeline, L: number, B: THREE.Vector3, side: number, [dx, dz]: [number, number]) {
+  const S = timeline.surfaceY;
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  // Di lato alla rotta dell'aereo, dalla parte dello scoppio più vicino.
+  const k = dx * side >= 0 ? 1 : -1;
+  const px = -dz * k;
+  const pz = dx * k;
+  const at = (across: number, along: number, h: number) => v(px * across + dx * along, S + h, pz * across + dz * along);
+  const deep = (y: number) => Math.min(y, S - 4.5);
+  const close = Math.max(24, Math.abs(B.z) + 20);
+  return {
+    discesa: [
+      { p: at(L * 0.85, L * 0.75, 8), t: at(L * 0.12, -L * 0.55, 12) },
+      { p: at(L * 0.95, L * 0.55, 10), t: v(B.x * 0.35, S + 6, B.z * 0.4) },
+    ],
+    onda: [
+      { p: v(B.x + L * 0.18, deep(B.y + 4), side * close), t: v(B.x * 0.6, deep(B.y * 0.4), B.z * 0.4) },
+      { p: v(B.x + L * 0.1, deep(B.y + 2), side * close * 0.85), t: v(B.x * 0.5, deep(0) * 0.5, 0) },
+    ],
+    bolla: [
+      { p: at(L * 1.0, L * 0.5, 9), t: v(B.x * 0.5, S + 9, B.z * 0.5) },
+      { p: at(L * 1.05, L * 0.3, 13), t: v(0, S + 6, 0) },
+    ],
+  } satisfies Record<string, [Shot, Shot]>;
 }
 
 const BLEND_S = 1.0;

@@ -1,7 +1,8 @@
-import { ALL_BOATS } from "@/data/boats";
+import { ALL_BOATS, boatById } from "@/data/boats";
 import { EVENTS } from "@/data/events";
 import type { Era, PatternId, SimInput } from "@/data/types";
-import { PATTERN_LABEL, patternsFor, WEAPONS } from "@/data/weapons";
+import { PATTERN_LABEL, patternsFor, weaponById, WEAPONS } from "@/data/weapons";
+import { surfacedDepth } from "@/sim/hydrostatics";
 import type { HullProbe } from "@/sim/model";
 import { decodeCase } from "@/state/link";
 import { create } from "zustand";
@@ -67,6 +68,31 @@ function saveView({ skin, sea, quality, finish, legend }: View) {
   }
 }
 
+/** Oltre questa quota una bomba aerea regolata a 25 o 50 piedi non arriva comunque. */
+export const AIR_MAX_M = 40;
+/** 25 piedi: la regolazione bassa adottata dal 1942. */
+export const AIR_SET_M = 7.6;
+
+/** Quota dell'asse a battello emerso, al decimo di metro per eccesso. */
+export function floatingDepth(boatId: string) {
+  return Math.ceil(surfacedDepth(boatById(boatId)) * 10) / 10;
+}
+
+/**
+ * Passare da un'arma di superficie a una bomba aerea, o viceversa, cambia tutto l'attacco: quote
+ * da caccia per l'una, battello a galla per l'altra. Si riparte da un colpo sensato.
+ */
+function crossing(from: SimInput, p: Partial<SimInput>): Partial<SimInput> {
+  if (p.weaponId === undefined || p.axisDepth !== undefined) return p;
+  const was = weaponById(from.weaponId).kind === "air";
+  const will = weaponById(p.weaponId).kind === "air";
+  if (was === will) return p;
+  const d = DEFAULT_INPUT;
+  return will
+    ? { axisDepth: floatingDepth(p.boatId ?? from.boatId), burstDepth: AIR_SET_M, pattern: "stick4", spacing: 23, heading: 30, missX: 0, missZ: 0, ...p }
+    : { axisDepth: d.axisDepth, burstDepth: d.burstDepth, pattern: "single", spacing: d.spacing, heading: 0, missX: d.missX, missZ: d.missZ, ...p };
+}
+
 function sanitize(raw: unknown): SimInput {
   const d = DEFAULT_INPUT;
   if (!raw || typeof raw !== "object") return d;
@@ -80,12 +106,15 @@ function sanitize(raw: unknown): SimInput {
     const n = typeof v === "number" && Number.isFinite(v) ? v : fallback;
     return Math.min(max, Math.max(min, n));
   };
+  const air = weapon.kind === "air";
+  const floating = floatingDepth(boat.id);
   return {
     boatId: boat.id,
     weaponId: weapon.id,
     pattern,
-    axisDepth: num(o.axisDepth, d.axisDepth, 8, 340),
-    burstDepth: num(o.burstDepth, d.burstDepth, 5, 360),
+    // Un battello sorpreso dall'aereo può essere ancora a galla, mai più a fondo di AIR_MAX_M.
+    axisDepth: air ? num(o.axisDepth, floating, floating, AIR_MAX_M) : num(o.axisDepth, d.axisDepth, 8, 340),
+    burstDepth: air ? num(o.burstDepth, AIR_SET_M, 5, AIR_MAX_M) : num(o.burstDepth, d.burstDepth, 5, 360),
     missX: num(o.missX, d.missX, -80, 80),
     missZ: num(o.missZ, d.missZ, -80, 80),
     spacing: num(o.spacing, d.spacing, 8, 80),
@@ -212,7 +241,7 @@ export const useAbisso = create<State>((set, get) => ({
   },
   dismissLinkNote: () => set({ linkNote: null }),
   patch: (p) => {
-    const input = sanitize({ ...get().input, ...p });
+    const input = sanitize({ ...get().input, ...crossing(get().input, p) });
     try {
       localStorage.setItem("abisso.input.v1", JSON.stringify(input));
     } catch {

@@ -37,7 +37,9 @@ documentato resta sempre separato da ciò che è ipotesi.
   allora (OEG Report 51, 1946), disegna dove cadono le salve e confronta con i risultati della guerra.
 - **Si condivide con un link**: chi lo apre vede lo stesso caso, ricalcolato nel suo browser. I dati
   stanno dopo il `#`, quindi non arrivano al server.
-- **Ricostruisce casi storici** (U-99, U-110, U-175, U-202, U-505, U-736) con camera
+- **Attacca dal cielo**: bombe di profondità sganciate in fila da Hudson, Avenger e Liberator, con la caduta,
+  lo scoppio vicino alla superficie e le colonne d'acqua. Il battello può essere sorpreso a galla.
+- **Ricostruisce casi storici** (U-99, U-110, U-118, U-175, U-202, U-505, U-569, U-570, U-701, U-736) con camera
   guidata e, fase per fase, una riga *Documentato* e una riga *Ipotesi*.
 - **Emerge in un mare vero**: onde, cielo coperto, schiuma dove lo scafo taglia l'acqua,
   chiazza di nafta che smorza le increspature.
@@ -67,6 +69,18 @@ Carica singola, Hedgehog e Squid contro lo stesso battello a 4 nodi. Ogni punto 
 salva, il tratteggio contiene metà degli attacchi. La carica di profondità arriva quando la
 posizione nota è già vecchia di mezzo minuto; Hedgehog e Squid sparano in avanti e sbagliano meno.
 
+## Armi aeree
+
+![Un Hudson e un Avenger sganciano quattro bombe; le colonne d'acqua attorno a un Tipo VIIC a galla; il fronte d'urto sotto lo scafo](docs/img/attacco-aereo.jpg)
+
+Quattro bombe di profondità (Mark VIII e XI britanniche, Mark 17 e 47 americane), da una a otto in fila, con
+rotta e intervallo a scelta. La formula del danno è quella delle armi di nave, senza ritocchi. Con gli
+errori di mira misurati sulle fotografie del 1943, quattro bombe su un battello in vista danno una perdita nel
+26–33% dei casi; gli aerei britannici ottennero il 28%.
+
+Quattro casi veri: U-570, che si arrese a un Hudson; U-701, affondato da un A-29 al largo di Cape
+Hatteras; U-569 e U-118, colpiti dagli Avenger della portaerei di scorta Bogue.
+
 ## Galleria
 
 | | |
@@ -93,8 +107,8 @@ posizione nota è già vecchia di mezzo minuto; Hedgehog e Squid sparano in avan
 ![U-505](docs/img/caso-u505.jpg)
 
 **Archivio dei modelli**: cinque famiglie di battelli (IIB, VIIC, IXC, XB, XXI, con le
-varianti del 1944) e nove ordigni (Mark VII, Mark VII Heavy, Mark X, US Mark 6, 7 e 9,
-Hedgehog, Squid).
+varianti del 1944) e nove ordigni di nave (Mark VII, Mark VII Heavy, Mark X, US Mark 6, 7 e 9,
+Hedgehog, Squid). Aerei e bombe aeree sono invece costruiti dal codice, da misure di catalogo.
 
 | ![Battelli](docs/img/battelli.jpg) | ![Armi](docs/img/armi.jpg) |
 |---|---|
@@ -106,7 +120,7 @@ Serve Node.js 22.15 o successivo.
 ```bash
 npm install
 npm run dev        # http://localhost:8080
-npm test           # 87 test: calibrazione, catalogo, fisica, casi storici, video, interfaccia, resa, link, probabilità, caricamento
+npm test           # 97 test: calibrazione, catalogo, fisica, casi storici, armi aeree, video, interfaccia, resa, link, probabilità, caricamento
 npm run build      # controllo dei tipi + sito statico in dist/
 npm run smoke      # screenshot headless (richiede `npm run preview` attivo)
 node scripts/comprimi-modelli.mjs   # comprime i GLB nuovi in public/models
@@ -137,6 +151,7 @@ pensata per PC.
 | Aria compressa | VIIC: 12 bombole da 325 l a 205 at | M.Dv. 371,181 (1940) | verificato |
 | Risalita della nafta | legge di Johansen, 7,6 cm/s per gocce di 2 mm | Nordam et al. 2020 | diametro ipotizzato |
 | Errore di mira | E = √(60² + 240 v² + 22 v³) iarde, scalato con il tempo cieco | OEG Report 51, 1946 | verificato |
+| Errore di mira aereo | medie 139 × 66 piedi lungo la rotta, 124 × 75 al traverso | OEG Report 51, 1946, cap. 12 | verificato |
 | Implosione | compressione in 37 ms | Rule 2018 (USS Scorpion) | forma di resa |
 
 Le fonti complete, con pagine e collegamenti, sono in:
@@ -145,6 +160,7 @@ Le fonti complete, con pagine e collegamenti, sono in:
 - [`docs/FONTI-LAMIERA.md`](docs/FONTI-LAMIERA.md): lamiera, ordinate, spessori, petali
 - [`docs/FONTI-CONSEGUENZE.md`](docs/FONTI-CONSEGUENZE.md): acqua, assetto, cloro, nafta, implosione
 - [`docs/FONTI-PROBABILITA.md`](docs/FONTI-PROBABILITA.md): errori di mira, probabilità di colpo, confronto con la guerra
+- [`docs/FONTI-ARMI-AEREE.md`](docs/FONTI-ARMI-AEREE.md): bombe, sgancio, errori di mira aerei, casi, battello a galla
 - [`docs/PIANO-MOTORE-DANNI.md`](docs/PIANO-MOTORE-DANNI.md): piano delle fasi e stato
 
 ### Limiti dichiarati
@@ -157,7 +173,10 @@ Le fonti complete, con pagine e collegamenti, sono in:
 - Negli eventi storici lo scarto in metri quasi mai è documentato: è scelto dal modello,
   e la scheda lo dice.
 - La probabilità di colpo è più ottimista della storia, soprattutto per l'Hedgehog.
-- Non sono modellati pompe di sentina, timoni di profondità, artiglieria, armi aeree.
+- Delle bombe aeree non è stata trovata la velocità di discesa in acqua: 3 m/s è una stima. Tutti gli aerei
+  attaccano da 30 m a 175 nodi, anche nei casi in cui quello vero fece altro.
+- Non sono modellati fondale, sbandamento trasversale, pompe di sentina, timoni di profondità, artiglieria, razzi
+  e siluri a ricerca acustica.
 
 ## Struttura
 
@@ -170,6 +189,7 @@ Le fonti complete, con pagine e collegamenti, sono in:
 | `src/sim/hydrostatics.ts` | Peso, assetto, soffiatura, caduta, emersione, implosione |
 | `src/sim/fate.ts` | Sorte ricostruita e motivi del verdetto, in parole |
 | `src/sim/odds.ts` | Probabilità di colpo: 8.000 attacchi con gli errori di mira dell'epoca |
+| `src/sim/airdrop.ts`, `src/sim/fall.ts` | Sgancio dall'aereo: caduta, rotta, battello a galla |
 | `src/state/link.ts` | Un caso in un indirizzo, da condividere |
 | `src/sim/shape.ts` | Geometria parametrica degli scafi per famiglia |
 | `src/render/` | Shader del danno, mare e cielo, post-processing, effetti, esportazione (`webm.ts` scrive il contenitore) |
@@ -193,6 +213,8 @@ battello; i modelli 3D danno solo forma e materiali di base.
   ambiente che cambia con la quota.
 - **Danno**: rilievo delle ammaccature dallo stesso profilo del calcolo; il contorno dello squarcio è
   una sola funzione, condivisa fra shader e geometria dei petali (un test le confronta).
+- **Cielo**: aerei parametrici con giunti e vetrate, bombe che si inclinano lungo la traiettoria, colonne d'acqua fatte
+  di migliaia di getti con peso e freno dell'aria.
 - **Scoppio**: lampo con luce propria, bolla con riflessione totale e schiuma, getto d'acqua al primo collasso,
   distorsione del fronte.
 

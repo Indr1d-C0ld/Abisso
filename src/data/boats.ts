@@ -502,7 +502,7 @@ const FAMOUS: Famous[] = [
     base: "vii-c",
     name: "U-570",
     blurb:
-      "Hans-Joachim Rahmlow. Il 27 agosto 1941, a sud dell'Islanda, un Hudson del 269 Squadron lo sorprese in superficie. Il battello, con un equipaggio ancora verde, si arrese. Divenne HMS Graph: un VIIC in mano britannica, misurato, e una delle ragioni per cui esistono piani quotati del tipo.",
+      "Hans-Joachim Rahmlow. Il 27 agosto 1941, a sud dell'Islanda, un Hudson del 269 Squadron lo sorprese mentre emergeva. Quattro bombe di profondità, danni leggeri: l'equipaggio, ancora verde, si arrese. Divenne HMS Graph: un VIIC in mano britannica, misurato, e una delle ragioni per cui esistono piani quotati del tipo.",
     fate: "Catturato il 27 agosto 1941. In servizio come HMS Graph.",
   },
   {
@@ -616,7 +616,16 @@ export const BIBLIO = [
   },
   {
     title: "NavWeaps, ASW weapons (Regno Unito e Stati Uniti)",
-    detail: "Pesi, velocità di discesa, schemi di Hedgehog e Squid, Mark 6, 7 e 9.",
+    detail: "Pesi, velocità di discesa, schemi di Hedgehog e Squid, Mark 6, 7 e 9, bombe di profondità per aerei.",
+  },
+  {
+    title: "OEG Report 51, Antisubmarine Warfare in World War II (1946)",
+    detail:
+      "Errori di mira di navi e aerei, raggi letali delle bombe d'aereo, esiti degli attacchi del 1943. È la base della scheda Probabilità.",
+  },
+  {
+    title: "Rapporti d'interrogatorio e d'attacco (uboatarchive.net)",
+    detail: "U-570, U-701, U-569 e U-118: dove caddero le bombe, che cosa si ruppe, che cosa fece l'equipaggio.",
   },
   {
     title: "Stime Royal Navy sul Mark VII",

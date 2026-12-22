@@ -13,7 +13,10 @@ import {
   type Timeline,
 } from "@/sim/timeline";
 import { visualTime } from "@/render/clock";
+import { AirBomb } from "@/render/effects/AirAttack";
+import { orientBomb } from "@/render/effects/aircraft";
 import { jetGeometry, jetMaterial } from "@/render/effects/jet";
+import { PLUME_RATIO } from "@/render/effects/plumeJets";
 import { useLook } from "@/render/look";
 import { usePlayer } from "@/render/player";
 import { SEA_GLSL } from "@/render/water/sea";
@@ -45,6 +48,7 @@ export function Charges({
   spheres: boolean;
 }) {
   const model = chargeModelFor(weaponId);
+  const look = useLook();
   const refs = useRef<(THREE.Group | null)[]>([]);
   const rings = useRef<(THREE.Group | null)[]>([]);
   useFrame(() => {
@@ -57,11 +61,12 @@ export function Charges({
       const s = chargeState(tr, t);
       g.position.set(...s.pos);
       g.visible = s.visible;
+      if (tr.air) orientBomb(g, tr, t, i);
       // Rotolamento lento durante la discesa (resa).
-      g.rotation.set(t * 0.35 + i, t * 0.2, t * 0.27 + i * 0.5);
+      else g.rotation.set(t * 0.35 + i, t * 0.2, t * 0.27 + i * 0.5);
       const ring = rings.current[i];
       if (ring) {
-        ring.visible = s.arrived;
+        ring.visible = s.arrived && look.uAbove.value < 0.5;
         ring.position.y = tr.end[1] + shift;
       }
     });
@@ -82,7 +87,9 @@ export function Charges({
         return (
           <group key={tr.id}>
             <group ref={(g) => void (refs.current[i] = g)}>
-              {model ? (
+              {tr.air ? (
+                <AirBomb weaponId={weaponId} track={tr} timeline={timeline} />
+              ) : model ? (
                 <Suspense fallback={sphere}>
                   <ChargeModel model={model} chargeId={tr.id} position={[0, 0, 0]} />
                 </Suspense>
@@ -239,7 +246,9 @@ export function Jets({ timeline, report }: { timeline: Timeline; report: Respons
           const dir = new THREE.Vector3(z[0] / m, z[1] / m, z[2] / m);
           const toHull = r.bubble.regime.startsWith("scafo");
           return { r, tr, dir, toHull };
-        }),
+        })
+        // Una bolla che ha già sfogato in aria non collassa e non fa getto.
+        .filter((x) => !x.tr.vents),
     [timeline, report],
   );
   const look = useLook();
@@ -256,7 +265,7 @@ export function Jets({ timeline, report }: { timeline: Timeline; report: Respons
       const tc = tr.tEnd + tr.periodS;
       const span = 0.18 * tr.periodS;
       const k = (t - (tc - 0.05 * tr.periodS)) / span;
-      g.visible = k > 0 && k < 1.6;
+      g.visible = k > 0 && k < 1.6 && look.uAbove.value < 0.5;
       if (!g.visible) return;
       const origin = new THREE.Vector3(tr.end[0], tr.end[1] + bubbleRise(tr, t - tr.tEnd), tr.end[2]);
       const full = toHull ? origin.distanceTo(new THREE.Vector3(...r.hullPoint)) : 1.5 * tr.bubbleR;
@@ -352,7 +361,8 @@ export function SurfaceDome({ timeline, report, surfaceY }: { timeline: Timeline
     material.uniforms.uAbove.value = camera.position.y > surfaceY ? 1 : 0;
     ref.current.visible = h > 0.01;
   });
-  if (!s || !s.visible || !track) return null;
+  // Vicino alla superficie l'acqua non fa più una cupola: ci pensano le colonne (Plumes).
+  if (!s || !s.visible || !track || s.ratio <= PLUME_RATIO) return null;
   const R = domeRadius(depth);
   return (
     <mesh ref={ref} position={[track.end[0], surfaceY + 0.05, track.end[2]]} rotation={[-Math.PI / 2, 0, 0]} material={material} visible={false}>

@@ -99,6 +99,10 @@ export type HydroTrack = {
   collapseM: number;
   /** Il battello era già oltre il collasso prima dello scoppio. */
   already: boolean;
+  /** Lo scoppio trova il battello già a galla. */
+  afloat: boolean;
+  /** Affonda da galla: secondi reali dall'inizio dell'allagamento a quando la riserva è finita, o null. */
+  tFounder: number | null;
   /** Durata reale coperta. */
   span: number;
 };
@@ -178,6 +182,8 @@ function emptyTrack(boat: Boat, depth: number, t0: number, already: boolean): Hy
     surfacedDepth: surfacedDepth(boat),
     collapseM: boat.collapseM,
     already,
+    afloat: depth <= surfacedDepth(boat) + AFLOAT_M,
+    tFounder: null,
     span: 0,
   };
 }
@@ -187,6 +193,7 @@ function emptyTrack(boat: Boat, depth: number, t0: number, already: boolean): Hy
  * chiglia (quella dello scafo di calcolo). L'acqua ancora a bordo lo affonda di
  * w / (ρ A), con lo stesso piano d'acqua di 0,7 L B usato per l'assetto (ricostruito).
  */
+export const AFLOAT_M = 0.5;
 export function surfacedDepth(boat: Boat, waterT = 0) {
   const keel = stationRadii(boat, 0.5).ry;
   const tPerM = 0.7 * boat.loa * boat.beam * (RHO_SEA / 1000);
@@ -215,6 +222,14 @@ export function hydroTrack(boat: Boat, result: SimResult, depth0: number, t0: nu
   let tCollapse: number | null = null;
   let tSurface: number | null = null;
   let emergency = false;
+  // Battello sorpreso in superficie: le casse sono già vuote. Galleggia finché l'acqua non
+  // consuma la riserva di spinta (dislocamento immerso meno emerso), poi affonda e non ha
+  // altra aria utile da soffiare: la spinta delle casse c'era già tutta.
+  const afloat = depth0 <= top + AFLOAT_M;
+  const reserve = boat.dispSub - boat.dispSurf;
+  const lift = depth0 - top;
+  const bml = (0.7 * boat.beam * boat.loa ** 3) / 12 / (boat.dispSurf / (RHO_SEA / 1000));
+  let tFounder: number | null = null;
   for (let k = 0; k <= steps; k++) {
     const t = k * dt;
     let water = 0;
@@ -227,12 +242,22 @@ export function hydroTrack(boat: Boat, result: SimResult, depth0: number, t0: nu
       moment += w * r.xMid;
       parts.push({ w, fill, row: r });
     }
+    if (afloat && tFounder === null) {
+      if (water <= reserve) {
+        // Il pelo dell'acqua raddrizza: assetto dal braccio metacentrico longitudinale.
+        out.push({ t, waterT: water, blownT: 0, netT: 0, momentTm: moment, pitch: pitchOf(-moment, boat.dispSurf + water, bml), depth: surfacedDepth(boat, water) + lift, vz: 0 });
+        depth = surfacedDepth(boat, water) + lift;
+        continue;
+      }
+      tFounder = t;
+      blown = reserve;
+    }
     // L'equipaggio soffia dopo un ritardo. Con danno contenuto compensa il peso e resta
     // sotto (in caccia non si emerge per scelta). Soffia tutto ciò che casse e aria
     // consentono quando il modello impone l'emersione (grave o perdita) oppure quando non
     // riesce più a tenere la quota: acqua oltre EMERGENCY_FRACTION della spinta
     // recuperabile, o battello sceso di EMERGENCY_SINK_M. Ipotesi di condotta, dichiarata.
-    if (t > BLOW_DELAY_S) {
+    if (t > BLOW_DELAY_S && !afloat) {
       const cap = blowCapacityT(boat, depth);
       if (water > EMERGENCY_FRACTION * cap || depth > depth0 + EMERGENCY_SINK_M) emergency = true;
       const goal = result.forcedSurface || emergency ? cap : Math.min(cap, water);
@@ -256,7 +281,7 @@ export function hydroTrack(boat: Boat, result: SimResult, depth0: number, t0: nu
         tCollapse = t + (j + 1) * h;
         break;
       }
-      if (depth <= top) {
+      if (depth <= top && !afloat) {
         depth = top;
         vz = 0;
         tSurface = t + (j + 1) * h;
@@ -275,7 +300,6 @@ export function hydroTrack(boat: Boat, result: SimResult, depth0: number, t0: nu
   // gradi in una ventina di secondi; il battello resta appesantito.
   if (tSurface !== null) {
     const s0 = out[out.length - 1];
-    const bml = (0.7 * boat.beam * boat.loa ** 3) / 12 / (boat.dispSurf / (RHO_SEA / 1000));
     const target = pitchOf(-s0.momentTm, boat.dispSurf + s0.waterT, bml);
     for (let k = 1; k <= 20; k++) {
       const u = k / 20;
@@ -292,6 +316,8 @@ export function hydroTrack(boat: Boat, result: SimResult, depth0: number, t0: nu
     surfacedDepth: top,
     collapseM: boat.collapseM,
     already: false,
+    afloat,
+    tFounder,
     span: tCollapse ?? (tSurface !== null ? tSurface + SETTLE_S : last.t),
   };
 }

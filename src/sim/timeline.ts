@@ -3,6 +3,8 @@ import { weaponById } from "@/data/weapons";
 import { SOUND_MPS, type SimResult } from "@/sim/model";
 import { CYCLE_PERIOD, CYCLE_RADIUS, migrationFirst, migrationProfile } from "@/sim/response";
 import { boatById } from "@/data/boats";
+import { fallAt, trackDir } from "@/sim/airdrop";
+import { DROP_MPS, FALL_S } from "@/sim/fall";
 import { hydroTrack, IMPLOSION_BUBBLE_S, IMPLOSION_S, type HydroTrack } from "@/sim/hydrostatics";
 
 /**
@@ -42,6 +44,10 @@ export type ChargeTrack = {
   start: [number, number, number];
   /** Posizione di scoppio, urto o, per i colpi a vuoto, fine corsa. */
   end: [number, number, number];
+  /** Bombe aeree: istante dello sgancio e dell'entrata in acqua, secondi reali. */
+  air: { tDrop: number; tSplash: number; dir: [number, number] } | null;
+  /** Scoppio così basso che la bolla sfoga in aria al primo ciclo (profondità ≤ raggio massimo). */
+  vents: boolean;
   /** Fine discesa (scoppio o urto), secondi reali. */
   tEnd: number;
   /** Arrivo dell'onda sul Druckkörper, secondi reali (solo scoppi pieni). */
@@ -69,6 +75,11 @@ export type Timeline = {
 /** Cicli della bolla rappresentati. */
 export const BUBBLE_CYCLES = 3;
 
+/** Quanto si seguono le colonne d'acqua dopo l'ultimo scoppio, secondi reali (resa). */
+export const PLUME_S = 6;
+/** Durata a schermo di sgancio, caduta e discesa delle bombe aeree. */
+const AIR_SCREEN_S = 9;
+
 /** Durate a schermo dei segmenti, secondi. */
 const SCREEN = { discesa: 8, onda: 4.5, bolla: 7, allagamento: 8, implosione: 3.5 } as const;
 
@@ -76,15 +87,22 @@ export function buildTimeline(input: SimInput, result: SimResult): Timeline {
   const weapon = weaponById(input.weaponId);
   const sink = Math.max(0.4, weapon.sinkMps);
   const surfaceY = input.axisDepth;
-  const tracks: ChargeTrack[] = result.charges.map((c) => {
-    const tEnd = Math.max(0.5, c.depthM / sink);
+  const air = weapon.kind === "air";
+  const dir = trackDir(input.heading);
+  const tracks: ChargeTrack[] = result.charges.map((c, i) => {
+    // In volo le bombe partono una dopo l'altra, al passo della fila.
+    const tDrop = air ? (i * input.spacing) / DROP_MPS : 0;
+    const tSplash = air ? tDrop + FALL_S : 0;
+    const tEnd = tSplash + Math.max(0.5, c.depthM / sink);
     // Il battello avanza durante la discesa: rispetto al battello la carica arretra.
-    const drift = result.sinkTimeS > 0 ? result.driftM * (tEnd / result.sinkTimeS) : 0;
+    const drift = result.sinkTimeS > 0 ? result.driftM * ((tEnd - tSplash) / result.sinkTimeS) : 0;
     return {
       id: c.id,
       yield: c.yield,
       start: [c.x + drift, surfaceY, c.z],
       end: [c.x, c.y, c.z],
+      air: air ? { tDrop, tSplash, dir } : null,
+      vents: c.yield === "full" && c.depthM <= c.bubbleR,
       tEnd,
       tShock: c.yield === "full" ? tEnd + c.slantPh / SOUND_MPS : null,
       bubbleR: c.bubbleR,
@@ -95,14 +113,18 @@ export function buildTimeline(input: SimInput, result: SimResult): Timeline {
   });
   const bursts = tracks.filter((t) => t.yield !== "none");
   const ends = tracks.map((t) => t.tEnd);
-  const tFirst = bursts.length ? Math.min(...bursts.map((t) => t.tEnd)) : Math.min(...ends);
+  // In una fila sganciata in volo gli scoppi si susseguono a frazioni di secondo: il rallentatore
+  // si apre sul più vicino allo scafo, gli altri si vedono prima e dopo.
+  const nearest = bursts.reduce<ChargeTrack | null>((m, t) => (m && m.slantPh <= t.slantPh ? m : t), null);
+  const tFirst = air && nearest ? nearest.tEnd : bursts.length ? Math.min(...bursts.map((t) => t.tEnd)) : Math.min(...ends);
   const tLast = bursts.length ? Math.max(...bursts.map((t) => t.tEnd)) : Math.max(...ends);
-  const lastShock = Math.max(tFirst, ...tracks.map((t) => t.tShock ?? 0));
+  const lastShock = air ? (nearest?.tShock ?? tFirst) : Math.max(tFirst, ...tracks.map((t) => t.tShock ?? 0));
   // L'onda: fino a poco dopo l'ultimo arrivo sul cilindro (minimo 20 ms).
   const tWave = Math.max(tFirst + 0.02, lastShock + (lastShock - tFirst) * 0.3 + 0.004);
   const period = Math.max(0, ...bursts.map((t) => t.periodS));
   const cycles = cyclesSpan(period);
-  const tBubbleEnd = Math.max(tWave + 0.2, tLast + cycles + 0.15);
+  // Le colonne d'acqua salgono e ricadono in alcuni secondi: con le bombe aeree si aspettano.
+  const tBubbleEnd = Math.max(tWave + 0.2, tLast + cycles + 0.15, air ? tLast + PLUME_S : 0);
 
   const segments: Segment[] = [];
   let d = 0;
@@ -110,10 +132,10 @@ export function buildTimeline(input: SimInput, result: SimResult): Timeline {
     segments.push({ id, label, t0, t1, d0: d, d1: d + screen });
     d += screen;
   };
-  push("discesa", "Discesa", 0, tFirst, Math.min(SCREEN.discesa, Math.max(3, tFirst)));
+  push("discesa", air ? "Attacco" : "Discesa", 0, tFirst, air ? AIR_SCREEN_S : Math.min(SCREEN.discesa, Math.max(3, tFirst)));
   if (bursts.some((t) => t.yield === "full")) {
     push("onda", "Onda d'urto", tFirst, tWave, SCREEN.onda);
-    push("bolla", "Bolla", tWave, tBubbleEnd, SCREEN.bolla);
+    push("bolla", air ? "Bolla e colonne" : "Bolla", tWave, tBubbleEnd, SCREEN.bolla);
   } else {
     // Solo urti meccanici o colpi a vuoto: un breve tratto dopo l'ultimo arrivo.
     push("bolla", "Dopo l'urto", tFirst, tLast + 1.5, 3);
@@ -171,7 +193,12 @@ export function segmentRate(s: Segment) {
 
 /** Posizione della carica al tempo reale t, e se è ancora visibile. */
 export function chargeState(track: ChargeTrack, t: number) {
-  const u = Math.min(1, Math.max(0, t / track.tEnd));
+  if (track.air && t < track.air.tSplash) {
+    const s = t - track.air.tDrop;
+    return { pos: fallAt(track.start, track.air.dir, s), visible: s >= 0, arrived: false };
+  }
+  const t0 = track.air?.tSplash ?? 0;
+  const u = Math.min(1, Math.max(0, (t - t0) / (track.tEnd - t0)));
   const pos: [number, number, number] = [
     track.start[0] + (track.end[0] - track.start[0]) * u,
     track.start[1] + (track.end[1] - track.start[1]) * u,
@@ -199,6 +226,8 @@ export function bubbleRadius(track: ChargeTrack, tau: number) {
 /** Ciclo corrente (0, 1, 2) e frazione del ciclo, o null fuori dai cicli. */
 export function bubbleCycle(track: ChargeTrack, tau: number) {
   if (track.yield !== "full" || tau < 0 || track.periodS <= 0) return null;
+  // Bolla che sfoga in aria: dopo il primo massimo il gas è uscito, non ci sono altri cicli.
+  if (track.vents && tau >= track.periodS * 0.6) return null;
   let t = tau;
   for (let k = 0; k < BUBBLE_CYCLES; k++) {
     const T = track.periodS * CYCLE_PERIOD[k];

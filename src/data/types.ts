@@ -56,7 +56,9 @@ export type Boat = {
 
 export type Explosive = "amatol" | "tnt" | "minol" | "torpex";
 
-export type WeaponKind = "dc" | "contact" | "mortar";
+export type WeaponKind = "dc" | "contact" | "mortar" | "air";
+
+export type AircraftId = "a29" | "hudson" | "avenger" | "liberator";
 
 export type Weapon = {
   id: string;
@@ -78,6 +80,12 @@ export type Weapon = {
   /** Raggio letale citato dalle fonti d'epoca, se esiste, solo come confronto. */
   eraRadiusM?: number;
   eraRadiusLabel?: string;
+  /** Bombe aeree: chi la portava, quando il caso non dice altro. */
+  aircraft?: AircraftId;
+  /** Bombe aeree: dispersione lungo e di traverso alla rotta, m (scarto probabile). */
+  dispersionM?: number;
+  /** Bombe aeree: quanto più a fondo della regolazione scoppiavano davvero, m [minimo, più frequente, massimo]. */
+  fuzeLateM?: [number, number, number];
 };
 
 export type PatternId =
@@ -88,7 +96,12 @@ export type PatternId =
   | "hedgehog"
   | "hedgehog-us"
   | "squid3"
-  | "squid6";
+  | "squid6"
+  | "stick2"
+  | "stick3"
+  | "stick4"
+  | "stick6"
+  | "stick8";
 
 export type Era = "1941" | "1944";
 

@@ -64,7 +64,7 @@ export function Flash({ timeline }: { timeline: Timeline }) {
       const tr = live[i];
       if (!m) return;
       const k = (d - at[i]) / FLASH_SCREEN_S;
-      m.visible = k >= 0 && k < 1;
+      m.visible = k >= 0 && k < 1 && look.uAbove.value < 0.5;
       if (!m.visible) return;
       mat.uniforms.uK.value = k;
       m.scale.setScalar(Math.max(3, tr.bubbleR * 1.6) * (0.55 + 0.7 * Math.sqrt(k)));
@@ -128,6 +128,8 @@ function gasMaterial(look: Look, seed: number) {
       varying vec3 vO;
       varying float vRidge;
       void main() {
+        // Il gas che buca la superficie è uscito: fuori dall'acqua non c'è più una bolla.
+        if ( uWet > 0.5 && vW.y > uSurfaceY - 0.15 ) discard;
         vec3 V = normalize( cameraPosition - vW );
         vec3 N = normalize( cross( dFdx( vW ), dFdy( vW ) ) );
         if ( dot( N, V ) < 0.0 ) N = -N;
@@ -179,7 +181,8 @@ export function GasBubbles({ timeline }: { timeline: Timeline }) {
       if (!m) return;
       const tau = t - tr.tEnd;
       const r = bubbleRadius(tr, tau);
-      m.visible = r > 0;
+      // Da fuori la superficie increspata nasconde la bolla: si vedono solo le colonne.
+      m.visible = r > 0 && look.uAbove.value < 0.5;
       if (!m.visible) return;
       m.scale.setScalar(r);
       m.position.set(tr.end[0], tr.end[1] + bubbleRise(tr, tau), tr.end[2]);
@@ -220,8 +223,9 @@ export function BubbleCloud({ timeline }: { timeline: Timeline }) {
   useFrame(({ camera }) => {
     const t = now(timeline);
     const any = live.some((tr) => t > tr.tEnd + tr.periodS * 0.75 && t < tr.tEnd + 40);
-    if (ref.current) ref.current.visible = any;
-    if (!any) return;
+    const seen = any && look.uAbove.value < 0.5;
+    if (ref.current) ref.current.visible = seen;
+    if (!seen) return;
     mat.uniforms.uPx.value = pointScale(camera, size.height, viewport.dpr);
     const pos = geo.getAttribute("position") as THREE.BufferAttribute;
     const sz = geo.getAttribute("aSize") as THREE.BufferAttribute;
@@ -273,8 +277,9 @@ export function ChargeTrails({ timeline }: { timeline: Timeline }) {
   useFrame(({ camera }) => {
     const t = now(timeline);
     const on = live.some((tr) => t < tr.tEnd + 2.5);
-    if (ref.current) ref.current.visible = on && t > 0;
-    if (!on) return;
+    const seen = on && look.uAbove.value < 0.5;
+    if (ref.current) ref.current.visible = seen && t > 0;
+    if (!seen) return;
     mat.uniforms.uPx.value = pointScale(camera, size.height, viewport.dpr);
     const pos = geo.getAttribute("position") as THREE.BufferAttribute;
     const sz = geo.getAttribute("aSize") as THREE.BufferAttribute;
@@ -285,7 +290,7 @@ export function ChargeTrails({ timeline }: { timeline: Timeline }) {
         const j = k * TRAIL + i;
         const age = ((t / LIFE + hash(j)) % 1) * LIFE;
         const born = t - age;
-        if (born < 0 || born > tr.tEnd) {
+        if (born < (tr.air?.tSplash ?? 0) || born > tr.tEnd) {
           al.setX(j, 0);
           continue;
         }

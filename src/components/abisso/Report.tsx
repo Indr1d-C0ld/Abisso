@@ -127,7 +127,13 @@ function Outcome({ input, result, event, other }: Props) {
           {result.chlorine ? "Cloro dalle batterie" : result.batteries.left < 0.99 ? "Batterie scosse" : "Batterie integre"}
         </span>
         <span className="flag" data-hot={result.forcedSurface}>
-          {result.forcedSurface ? "Emersione spesso forzata" : "Può tentare di restare sotto"}
+          {tl.hydro.afloat
+            ? result.forcedSurface
+              ? "Non può più immergersi"
+              : "Può tentare di immergersi"
+            : result.forcedSurface
+              ? "Emersione spesso forzata"
+              : "Può tentare di restare sotto"}
         </span>
         {result.fuzeBeyond && (
           <span className="flag" data-hot="true">

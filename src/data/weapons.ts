@@ -1,5 +1,8 @@
 import type { PatternId, Weapon } from "@/data/types";
 
+const LB = 0.45359237;
+const FT = 0.3048;
+
 /** 290 lb × 0,45359237. Ancora del Mark VII. */
 export const MK7_CHARGE_KG = 290 * 0.45359237;
 
@@ -201,6 +204,108 @@ export const WEAPONS: Weapon[] = [
     ],
     sources: ["NavWeaps, Squid; Campbell, Naval Weapons of World War Two, per pesi e schema."],
   },
+  {
+    id: "mk8-amatol",
+    name: "Bomba di profondità da 250 lb, Mark VIII, Amatol",
+    short: "250 lb Mk VIII Amatol",
+    service: "RAF Coastal Command, 1941",
+    kind: "air",
+    chargeKg: 170 * LB,
+    explosive: "amatol",
+    re: 0.85,
+    sinkMps: 3,
+    totalKg: 246 * LB,
+    maxSetM: 50 * FT,
+    year: "1941",
+    summary:
+      "La prima bomba di profondità britannica nata per l'aereo: entra nei ganci di una bomba da 250 libbre. Nel 1941 porta ancora amatolo e la spoletta è regolata a 50 piedi (15 m), troppo per un battello che si è appena immerso. È l'arma che catturò l'U-570.",
+    notes: [
+      "Carica: 170 lb è il dato della versione al Torpex. Per quella all'amatolo non abbiamo trovato un peso: qui è posto uguale, ed è una stima generosa, perché l'amatolo è meno denso.",
+      "Discesa: nessuna tabella la dà per questo tipo. 3,0 m/s è la velocità del Mark VII aereo, e torna con i circa 5 s fra sgancio e scoppio delle analisi dell'epoca.",
+    ],
+    sources: ["NavWeaps, ASW weapons of the United Kingdom, Mark VIII Airborne DC.", "Rapporto ONI sull'U-570, 1941: quattro cariche da 250 lb regolate a 50 ft."],
+    aircraft: "hudson",
+    dispersionM: 17 * FT,
+    fuzeLateM: [0, 0, 0],
+  },
+  {
+    id: "mk11-torpex",
+    name: "Bomba di profondità da 250 lb, Mark XI, Torpex",
+    short: "250 lb Mk XI Torpex",
+    service: "RAF Coastal Command, dal 1942",
+    kind: "air",
+    chargeKg: 170 * LB,
+    explosive: "torpex",
+    re: 1.5,
+    sinkMps: 3,
+    totalKg: 246 * LB,
+    maxSetM: 50 * FT,
+    year: "1942",
+    summary:
+      "Torpex al posto dell'amatolo, muso concavo contro il rimbalzo, spoletta a 25 piedi (7,6 m) che scoppia davvero lì. Sono le tre correzioni che fanno dell'aereo il primo nemico dei battelli: fra aprile e ottobre 1943 quattro bombe su un battello visibile lo affondano 28 volte su 100.",
+    notes: [
+      "Le fonti non concordano sulla carica: NavWeaps dà 170 lb di Torpex, OEG Report 51 ne dà 193 su 265 lb totali. Qui vale la prima.",
+      "Raggio letale dell'epoca: 19 ft (5,8 m). Il modello, tarato sul Mark VII delle navi, dà 4,9 m per un VIIC in superficie: circa un sesto in meno.",
+    ],
+    sources: ["NavWeaps, Mark XI Airborne DC.", "OEG Report 51, cap. 12, tab. 5."],
+    eraRadiusM: 19 * FT,
+    eraRadiusLabel: "raggio letale con Torpex, 19 ft",
+    aircraft: "liberator",
+    dispersionM: 7 * FT,
+    fuzeLateM: [0, 0, 0],
+  },
+  {
+    id: "us-mk17",
+    name: "Bomba di profondità Mark 17, TNT",
+    short: "US Mk 17 aerea",
+    service: "US Navy e US Army, dal 1942",
+    kind: "air",
+    chargeKg: 234 * LB,
+    explosive: "tnt",
+    re: 1,
+    sinkMps: 3,
+    totalKg: 325 * LB,
+    maxSetM: 50 * FT,
+    year: "1942",
+    summary:
+      "La bomba di profondità americana della prima metà della guerra: 325 libbre, 234 di TNT. Tre di queste affondano l'U-701 al largo di Cape Hatteras nel luglio 1942. Il muso tondo rimbalzava sull'acqua, e la spoletta scoppiava più a fondo del dovuto.",
+    notes: [
+      "Regolata a 25 ft scoppiava fra 27 e 64 ft, in media a 40 (prove citate da OEG Report 51). Il verdetto usa la quota che scegli; la probabilità di colpo tiene conto del ritardo.",
+      "Raggio letale assunto dall'OEG per 250 lb di TNT: 17½ ft (5,3 m). Il modello è più prudente: 4,4 m per un VIIC in superficie.",
+    ],
+    sources: ["NavWeaps, ASW weapons of the United States, Mark 17.", "OEG Report 51, cap. 12, tab. 2 e 5."],
+    eraRadiusM: 17.5 * FT,
+    eraRadiusLabel: "raggio letale OEG, 250 lb di TNT, 17½ ft",
+    aircraft: "avenger",
+    dispersionM: 17 * FT,
+    fuzeLateM: [2 * FT, 4 * FT, 39 * FT],
+  },
+  {
+    id: "us-mk47",
+    name: "Bomba di profondità Mark 47, Torpex",
+    short: "US Mk 47 aerea",
+    service: "US Navy, dal 1944",
+    kind: "air",
+    chargeKg: 252 * LB,
+    explosive: "torpex",
+    re: 1.5,
+    sinkMps: 3,
+    totalKg: 355 * LB,
+    maxSetM: 50 * FT,
+    year: "1944",
+    summary:
+      "Stessa taglia del Mark 17, con 252 libbre di Torpex. È la bomba di profondità più potente di questo catalogo: il raggio di rottura sale di un quarto rispetto al TNT del Mark 17.",
+    notes: [
+      "Raggio letale assunto dall'OEG per 250 lb di Torpex: 22 ft (6,7 m). Il modello dà 5,5 m per un VIIC in superficie: circa un sesto in meno, come per le altre bombe aeree.",
+      "Il ritardo di spoletta misurato nel 1943 riguarda i tipi precedenti: qui non è applicato, perché per il Mark 47 non abbiamo prove.",
+    ],
+    sources: ["NavWeaps, Mark 47.", "OEG Report 51, cap. 12, tab. 2."],
+    eraRadiusM: 22 * FT,
+    eraRadiusLabel: "raggio letale OEG, 250 lb di Torpex, 22 ft",
+    aircraft: "avenger",
+    dispersionM: 7 * FT,
+    fuzeLateM: [0, 0, 0],
+  },
 ];
 
 export function weaponById(id: string) {
@@ -210,6 +315,7 @@ export function weaponById(id: string) {
 export function patternsFor(kind: Weapon["kind"]): PatternId[] {
   if (kind === "contact") return ["hedgehog", "hedgehog-us"];
   if (kind === "mortar") return ["squid3", "squid6"];
+  if (kind === "air") return ["stick4", "stick2", "stick3", "stick6", "stick8", "single"];
   return ["single", "diamond5", "line5", "line10"];
 }
 
@@ -222,4 +328,9 @@ export const PATTERN_LABEL: Record<PatternId, string> = {
   "hedgehog-us": "Hedgehog USA, ellisse",
   squid3: "Squid, un triangolo",
   squid6: "Squid doppio, Δ 18 m",
+  stick2: "Due bombe",
+  stick3: "Fila di 3 bombe",
+  stick4: "Fila di 4 bombe",
+  stick6: "Fila di 6 bombe",
+  stick8: "Fila di 8 bombe",
 };

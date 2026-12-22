@@ -2,6 +2,7 @@ import { forwardRef, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Effect } from "postprocessing";
 import * as THREE from "three";
+import { useLook } from "@/render/look";
 import { usePlayer } from "@/render/player";
 import { SOUND_MPS } from "@/sim/model";
 import { displayToReal, realToDisplay, type Timeline } from "@/sim/timeline";
@@ -52,6 +53,7 @@ export const ShockLens = forwardRef<ShockLensEffect, { timeline: Timeline }>(fun
     const live = timeline.tracks.filter((t) => t.yield === "full").sort((a, b) => a.slantPh - b.slantPh).slice(0, MAX);
     return live.map((tr) => ({ tr, hit: tr.tShock === null ? null : realToDisplay(timeline, tr.tShock) }));
   }, [timeline]);
+  const look = useLook();
   const calm = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, []);
   const v = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera }) => {
@@ -71,7 +73,8 @@ export const ShockLens = forwardRef<ShockLensEffect, { timeline: Timeline }>(fun
         if (s > 0 && s < 1) shake = Math.max(shake, Math.pow(1 - s, 2) * Math.min(1, 14 / Math.max(4, p.tr.slantPh)));
       }
       const r = (t - p.tr.tEnd) * SOUND_MPS;
-      if (r <= 0.3 || r > 70) continue;
+      // Da fuori il fronte resta sotto la superficie: non deve piegare cielo e orizzonte.
+      if (r <= 0.3 || r > 70 || look.uAbove.value > 0.5) continue;
       v.set(...p.tr.end);
       const dist = v.distanceTo(camera.position);
       if (dist <= r * 1.02) continue; // la camera è dentro il fronte

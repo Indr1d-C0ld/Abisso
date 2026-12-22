@@ -88,7 +88,7 @@ vec3 seaSky(vec3 d, float t) {
   vec3 cloud = mix(vec3(0.64, 0.67, 0.68), vec3(0.23, 0.28, 0.32), smoothstep(0.42, 0.82, cl2 * 0.7 + cl * 0.55));
   c = mix(c, cloud, cover * smoothstep(0.004, 0.11, h) * 0.9);
   // Sotto l'orizzonte prosegue il mare: foschia subito sotto la riga, poi acqua scura.
-  if (d.y < 0.0) return mix(HAZE, SEA_DEEP, smoothstep(0.0, 0.10, -d.y));
+  if (d.y < 0.0) return mix(HAZE, SEA_DEEP, smoothstep(0.06, 0.25, -d.y));
   float s = max(dot(d, SUN), 0.0);
   return c + vec3(0.42, 0.38, 0.30) * (0.35 * pow(s, 7.0) + 0.5 * pow(s, 90.0));
 }

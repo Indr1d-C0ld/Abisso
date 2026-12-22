@@ -131,6 +131,14 @@ export function Hull({
     const inv = pose.current ? pose.current.matrixWorld.clone().invert() : new THREE.Matrix4();
     return skinProbe(skinObj, inv);
   }, [showSkin, skinObj]);
+  // Alle estremità lo scafo è stretto: il fondo buio degli squarci resta dentro la sezione.
+  const within = useCallback(
+    (x: number) => {
+      const q = stationRadii(boat, x / boat.loa + 0.5);
+      return { half: q.rx * 0.8, top: q.deck * 0.85, bottom: -q.ry * 0.8 };
+    },
+    [boat],
+  );
   const petalWounds = useMemo(() => onSkin(wounds, probeSkin), [wounds, probeSkin]);
   // Il modello 3D ha la prua più alta (cavallino) ed è allineato sull'altezza massima: a mezza
   // nave il suo ponte resta più basso di quello di calcolo, e a galla finirebbe sott'acqua.
@@ -233,7 +241,7 @@ export function Hull({
         </Suspense>
       )}
       <group ref={shards}>
-        <Wreckage wounds={wounds} planes={planes} probe={probeSkin} frame={FRAME_SPACING[boat.family].m} />
+        <Wreckage within={within} wounds={wounds} planes={planes} probe={probeSkin} frame={FRAME_SPACING[boat.family].m} />
       </group>
       {interior && <InteriorFit boatId={boat.id} result={result} planes={planes} timeline={timeline} />}
       {(ghost || cut) && <Flooding boat={boat} result={result} timeline={timeline} track={timeline.hydro} planes={planes} />}

@@ -19,7 +19,7 @@ function rateLabel(s: Segment) {
 
 /** Tempo reale nel riferimento più utile per la fase. */
 function clockLabel(s: Segment, tReal: number, tFirst: number) {
-  if (s.id === "discesa") return `${n(tReal, 1)} s dal lancio`;
+  if (s.id === "discesa") return `${n(tReal, 1)} s dal${s.label === "Attacco" ? "lo sgancio" : " lancio"}`;
   if (s.id === "onda") return `+${n((tReal - tFirst) * 1000, 1)} ms dallo scoppio`;
   if (s.id === "bolla") return `+${n(tReal - tFirst, 2)} s dallo scoppio`;
   if (s.id === "implosione") return `+${n((tReal - s.t0) * 1000, 0)} ms dal cedimento`;
@@ -45,13 +45,17 @@ export function TimelineBar({ input, result }: { input: SimInput; result: SimRes
   const deg = (h.pitch * 180) / Math.PI;
   const trim = Math.abs(deg) < 0.5 ? "in assetto" : `${n(Math.abs(deg), 0)}° ${deg < 0 ? "appruato" : "appoppato"}`;
   const vz = Math.abs(h.vz) < 0.05 ? "" : h.vz > 0 ? `, scende a ${n(h.vz, 1)} m/s` : `, sale a ${n(-h.vz, 1)} m/s`;
-  const surfaced = tl.hydro.tSurface !== null && tReal - tl.hydro.t0 >= tl.hydro.tSurface;
+  const surfaced =
+    (tl.hydro.tSurface !== null && tReal - tl.hydro.t0 >= tl.hydro.tSurface) ||
+    (tl.hydro.afloat && (tl.hydro.tFounder === null || tReal - tl.hydro.t0 < tl.hydro.tFounder));
   const firstShock = tl.tracks.find((x) => x.tShock !== null)?.tShock ?? null;
   const oilIn = firstShock === null ? null : firstShock + oilRiseS(input.axisDepth) - tReal;
   // Ogni lettura è una voce a sé: la riga va a capo e non si tronca più.
   const reads: { k: string; v: string; hot?: boolean }[] = [{ k: seg.label, v: `${clockLabel(seg, tReal, tFirst)}, ${rateLabel(seg)}` }];
   if (seg.id === "bolla") {
-    if (main) reads.push({ k: "Getto", v: `${JET_LABEL[main.bubble.regime].replace(/^getto /, "")} (γ ${n(main.bubble.gammaHull, 1)})` });
+    // Gli scoppi seguono l'ordine delle cariche: se la più vicina ha sfogato in aria, niente getto.
+    if (main && tl.tracks.find((x) => x.id === main.id)?.vents) reads.push({ k: "Bolla", v: "sfoga in aria al primo respiro: nessun getto" });
+    else if (main) reads.push({ k: "Getto", v: `${JET_LABEL[main.bubble.regime].replace(/^getto /, "")} (γ ${n(main.bubble.gammaHull, 1)})` });
     if (report.whipAmpM > 0.005)
       reads.push({ k: "Frusta", v: `scafo ${n(report.hull.hz, 1)} Hz, bolla ${n(report.bubbleHz, 1)} Hz (ampiezza ×${WHIP_VISUAL})` });
   }

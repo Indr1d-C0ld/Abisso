@@ -54,6 +54,7 @@ export function Viewport({
       {...view}
       input={input}
       result={result}
+      aircraft={event && eventIntact(event, input) ? event.aircraft : undefined}
       minDuration={other?.duration}
       probe={s.probe}
       selected={s.selected}

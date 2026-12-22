@@ -1,7 +1,9 @@
 import { boatById } from "@/data/boats";
 import type { SimInput, Weapon } from "@/data/types";
 import { weaponById } from "@/data/weapons";
-import { damageOf, fireCharges, outcomeOf, rSplitOf, uOfEffect, type Outcome } from "@/sim/model";
+import { trackDir } from "@/sim/airdrop";
+import { FALL_S } from "@/sim/fall";
+import { damageOf, fireCharges, outcomeOf, patternPoints, rSplitOf, uOfEffect, type Outcome } from "@/sim/model";
 
 /**
  * Probabilità di colpo: quante volte un attacco con questa arma e questo schema danneggia il
@@ -40,10 +42,54 @@ export type AimError = {
   probableM: number;
   /** Scarto tipo per asse, m. */
   sigmaM: number;
-  depth: "ignota" | "misurata" | "ininfluente";
+  depth: "ignota" | "misurata" | "ininfluente" | "bassa";
+  /** Attacchi aerei: gli errori lungo la rotta e di traverso sono diversi. Scarti tipo, m. */
+  track?: { along: number; across: number };
 };
 
+/**
+ * Errori medi di mira degli attacchi aerei fotografati, marzo–ottobre 1943, piedi: OEG 51,
+ * cap. 12, tab. 6, per angolo d'attacco (0° lungo lo scafo, 45° al mascone o al giardinetto,
+ * 90° al traverso). Contengono anche la tendenza a sganciare lungo.
+ */
+const AIR_ERROR_FT = [
+  { deg: 0, along: 139, across: 66 },
+  { deg: 45, along: 155, across: 75 },
+  { deg: 90, along: 124, across: 75 },
+] as const;
+/** Battello scomparso da meno di 15 s: stessa fonte, pochi casi. */
+const AIR_DIVED_FT = { along: 192, across: 73 } as const;
+/** Quote dell'asse per un battello visibile o appena immerso: da 6½ a 40 ft (stessa fonte). */
+const DIVING_M = [6.5 * FOOT, 40 * FOOT] as const;
+/** Da errore medio assoluto a scarto tipo di una gaussiana. */
+const MEAN_TO_SIGMA = Math.sqrt(Math.PI / 2);
+/** Da scarto probabile a scarto tipo. */
+const PROBABLE_TO_SIGMA = 1 / 0.6745;
+
+/** `dived`: il battello è sparito sott'acqua da meno di 15 s. */
+export function airError(headingDeg: number, dived: boolean) {
+  // La direzione conta modulo 180° e uguale dai due lati.
+  const a = Math.abs(((headingDeg % 180) + 180) % 180);
+  const deg = a > 90 ? 180 - a : a;
+  const i = deg <= 45 ? 0 : 1;
+  const u = (deg - AIR_ERROR_FT[i].deg) / 45;
+  const mix = (k: "along" | "across") => AIR_ERROR_FT[i][k] + u * (AIR_ERROR_FT[i + 1][k] - AIR_ERROR_FT[i][k]);
+  const ft = dived ? AIR_DIVED_FT : { along: mix("along"), across: mix("across") };
+  return { along: ft.along * FOOT * MEAN_TO_SIGMA, across: ft.across * FOOT * MEAN_TO_SIGMA };
+}
+
 export function aimError(input: SimInput, weapon: Weapon, evasive: boolean): AimError {
+  if (weapon.kind === "air") {
+    const track = airError(input.heading, evasive);
+    return {
+      blindS: FALL_S + input.burstDepth / Math.max(0.4, weapon.sinkMps),
+      // Raggio che contiene metà dei colpi di una gaussiana ellittica (approssimazione usuale).
+      probableM: 0.5887 * (track.along + track.across),
+      sigmaM: Math.max(track.along, track.across),
+      depth: "bassa",
+      track,
+    };
+  }
   const depth = weapon.kind === "contact" ? input.axisDepth : input.burstDepth;
   const sink = depth / Math.max(0.4, weapon.sinkMps);
   const before =
@@ -62,6 +108,13 @@ export function aimError(input: SimInput, weapon: Weapon, evasive: boolean): Aim
     sigmaM: probableM / Math.sqrt(2 * Math.LN2),
     depth: weapon.kind === "contact" ? "ininfluente" : weapon.kind === "mortar" ? "misurata" : "ignota",
   };
+}
+
+/** Distribuzione triangolare [minimo, più frequente, massimo]. */
+function triangular(u: number, [a, c, b]: readonly [number, number, number]) {
+  if (b <= a) return a;
+  const f = (c - a) / (b - a);
+  return u < f ? a + Math.sqrt(u * (b - a) * (c - a)) : b - Math.sqrt((1 - u) * (b - a) * (b - c));
 }
 
 /** Generatore con seme: a parità d'ingresso l'esito non balla, e muovendo un cursore cambia solo quello. */
@@ -100,8 +153,23 @@ export function startOdds(input: SimInput, evasive: boolean) {
   const far = uOfEffect(0.1) * rSplitOf(boat, weapon, input.axisDepth, 1.34);
   const odds: Odds = { aim, done: 0, close: 0, count: { nessuno: 0, scossa: 0, serio: 0, grave: 0, perdita: 0, collasso: 0 }, shots: [] };
   const hydrostatic = input.axisDepth > boat.collapseM;
+  const [cos, sin] = trackDir(input.heading);
+  const spread = (weapon.dispersionM ?? 0) * PROBABLE_TO_SIGMA;
+  const late = weapon.fuzeLateM ?? [0, 0, 0];
 
-  const one = () => {
+  // Attacco aereo: l'angolo è quello scelto, gli errori seguono la rotta, ogni bomba ha la sua
+  // dispersione e il battello, se sta scendendo, è a una quota qualsiasi fra 2 e 12 m.
+  const oneAir = (aimTrack: { along: number; across: number }) => {
+    const l = aimTrack.along * normal();
+    const w = aimTrack.across * normal();
+    const x = l * cos - w * sin;
+    const z = l * sin + w * cos;
+    const axisDepth = evasive ? DIVING_M[0] + rand() * (DIVING_M[1] - DIVING_M[0]) : input.axisDepth;
+    const burstDepth = input.burstDepth + triangular(rand(), late);
+    const charges = fireCharges({ ...input, axisDepth, burstDepth, missX: x, missZ: z }, boat, weapon, 0, () => [spread * normal(), spread * normal()]);
+    return { x, z, charges };
+  };
+  const oneShip = () => {
     const x = aim.sigmaM * normal();
     const z = aim.sigmaM * normal();
     const heading = rand() * 360;
@@ -114,6 +182,10 @@ export function startOdds(input: SimInput, evasive: boolean) {
       weapon,
       0,
     );
+    return { x, z, charges };
+  };
+  const one = () => {
+    const { x, z, charges } = aim.track ? oneAir(aim.track) : oneShip();
     const live = charges.some((c) => c.yield !== "none" && c.slantPh < far);
     const outcome = hydrostatic ? "collasso" : live ? outcomeOf(false, damageOf(boat, charges)) : "nessuno";
     odds.count[outcome]++;
@@ -177,5 +249,19 @@ export function warRecord(input: SimInput): { text: string; min: number; max: nu
     return input.pattern === "squid6"
       ? { min: 33.3, max: 62, text: "Squid doppi britannici: 33,3% nel secondo semestre 1944; 62% a inizio 1945, singoli e doppi insieme. Sono poche decine di attacchi." }
       : { min: 18.2, max: 18.2, text: "Squid singoli britannici: 18,2% nel secondo semestre 1944, su pochissimi attacchi." };
+  if (w.kind === "air") {
+    // Tab. 5: battelli visibili, di giorno. Britannici aprile–ottobre 1943 (affondati), USA
+    // gennaio–luglio 1943 (affondati o gravemente danneggiati, a qualsiasi immersione).
+    const count = patternPoints(input.pattern, 1).length;
+    const row = count <= 3 ? 0 : count === 4 ? 1 : count === 6 ? 2 : 3;
+    const usa = w.id.startsWith("us-");
+    const p = (usa ? [11, 27, 33, 36] : [20, 28, 37, 55])[row];
+    const bombs = ["due o tre bombe", "quattro bombe", "circa sei bombe", "circa otto bombe"][row];
+    const early = w.id === "mk8-amatol" ? " Sono bombe al Torpex regolate a 25 piedi: nel 1941, con amatolo e 50 piedi, andava molto peggio." : "";
+    const caveat = count === 1 ? " Con una bomba sola il confronto non vale." : "";
+    return usa
+      ? { min: p, max: p, text: `Aerei americani, gennaio–luglio 1943, con ${bombs}: affondato o gravemente danneggiato il ${p}% dei battelli attaccati.${caveat}` }
+      : { min: p, max: p, text: `Aerei britannici, aprile–ottobre 1943, con ${bombs} su battelli visibili: affondato il ${p}%.${early}${caveat}` };
+  }
   return { min: 4, max: 7, text: `Attacchi britannici con cariche di profondità, 1943–1945: affondamento fra il 4 e il 7%.${input.pattern === "single" ? " Erano salve di più cariche: con una sola il confronto non vale." : ""}` };
 }

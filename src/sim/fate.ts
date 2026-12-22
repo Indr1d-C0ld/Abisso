@@ -39,16 +39,24 @@ export function fateOf(input: SimInput, result: SimResult, tl: Timeline): Fate {
   const water = n(end.waterT, 0);
   if (h.already)
     return { ...base, kind: "collassato", short: "Già collassato", line: "oltre la quota di collasso prima dello scoppio", long: `L'asse è già oltre la quota di collasso del modello (${collapse} m): il Druckkörper cede subito.` };
+  if (result.flood.dry && h.afloat)
+    return { ...base, kind: "asciutto", short: "Resta a galla", line: "nessuna via d'acqua: resta a galla", long: "Nessuna via d'acqua strutturale: il battello resta in superficie e in assetto." };
   if (result.flood.dry)
     return { ...base, kind: "asciutto", short: "Resta a quota", line: "nessuna via d'acqua: resta a quota", long: "Nessuna via d'acqua strutturale: il battello non imbarca acqua e resta in assetto." };
   if (h.tCollapse !== null) {
     const t = lapse(h.tCollapse);
+    if (h.tFounder !== null)
+      return { ...base, kind: "implode", short: `Affonda in ${lapse(h.tFounder)}`, line: `affonda dalla superficie dopo ${lapse(h.tFounder)}`, long: `Sorpreso a galla, il battello consuma la riserva di spinta in ${lapse(h.tFounder)} e affonda. Passa la quota di collasso (${collapse} m) dopo ${t}.` };
     return { ...base, kind: "implode", short: `Implode in ${t}`, line: `affonda e supera la quota di collasso dopo ${t}`, long: `Il peso supera ciò che l'aria può recuperare: il battello scende e passa la quota di collasso (${collapse} m) dopo ${t}.` };
   }
   if (h.tSurface !== null) {
     const t = lapse(h.tSurface);
     return { ...base, kind: "emerge", short: `Emerge in ${t}`, line: `emerge dopo ${t}`, long: `L'aria compressa basta: il battello emerge dopo ${t}, appesantito di ${water} t d'acqua.` };
   }
+  if (h.tFounder !== null)
+    return { ...base, kind: "implode", short: `Affonda in ${lapse(h.tFounder)}`, line: `affonda dalla superficie dopo ${lapse(h.tFounder)}`, long: `Sorpreso a galla, il battello consuma la riserva di spinta in ${lapse(h.tFounder)} e affonda: ${water} t d'acqua a bordo.` };
+  if (h.afloat)
+    return { ...base, kind: "quota", short: "Resta a galla", line: "imbarca acqua ma resta a galla", long: `Il battello resta in superficie con ${water} t d'acqua a bordo dopo ${lapse(h.span)}: la riserva di spinta non è finita, ma immergersi non può più.` };
   return { ...base, kind: "quota", short: "Resta a quota", line: "compensa con l'aria e resta a quota", long: `L'equipaggio compensa con l'aria e resta a quota: ${water} t d'acqua dopo ${lapse(h.span)}.` };
 }
 

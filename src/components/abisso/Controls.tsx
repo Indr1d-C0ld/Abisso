@@ -6,7 +6,7 @@ import { PATTERN_LABEL, patternsFor, weaponById, WEAPONS } from "@/data/weapons"
 import { canRecord, exportImage, recordSequence, stopRecording } from "@/render/exporter";
 import { n, type SimResult } from "@/sim/model";
 import { caseUrl } from "@/state/link";
-import { useAbisso } from "@/state/store";
+import { AIR_MAX_M, floatingDepth, useAbisso } from "@/state/store";
 
 const PRESETS: { label: string; patch: Partial<SimInput> }[] = [
   { label: "14 m al traverso", patch: { weaponId: "mk7-heavy-torpex", pattern: "single", missX: 0, missZ: 14, axisDepth: 70, burstDepth: 70, applyDrift: false } },
@@ -16,6 +16,8 @@ const PRESETS: { label: string; patch: Partial<SimInput> }[] = [
   { label: "Deriva a 4 nodi", patch: { weaponId: "mk7-amatol", pattern: "single", missX: 0, missZ: 0, axisDepth: 80, burstDepth: 80, speedKn: 4, applyDrift: true } },
   { label: "Hedgehog centrato", patch: { weaponId: "hedgehog", pattern: "hedgehog", missX: 0, missZ: 0, axisDepth: 60, burstDepth: 60, applyDrift: false } },
   { label: "Squid centrato", patch: { weaponId: "squid", pattern: "squid3", missX: 0, missZ: 0, axisDepth: 70, burstDepth: 70, applyDrift: false } },
+  { label: "Dall'aereo, a galla", patch: { weaponId: "mk11-torpex", pattern: "stick4", missX: 0, missZ: 0, axisDepth: 2, burstDepth: 7.6, spacing: 23, heading: 30, applyDrift: false } },
+  { label: "Dall'aereo, spoletta a 50 piedi", patch: { weaponId: "mk11-torpex", pattern: "stick4", missX: 0, missZ: 0, axisDepth: 2, burstDepth: 15.2, spacing: 23, heading: 30, applyDrift: false } },
   { label: "Lontano", patch: { weaponId: "mk7-heavy-torpex", pattern: "single", missX: 20, missZ: 55, axisDepth: 70, burstDepth: 70, applyDrift: false } },
 ];
 
@@ -37,6 +39,8 @@ export function Controls({
   const patch = useAbisso((s) => s.patch);
   const weapon = weaponById(input.weaponId);
   const contact = weapon.kind === "contact";
+  const air = weapon.kind === "air";
+  const floating = floatingDepth(input.boatId);
   return (
     <>
       <fieldset className="group">
@@ -71,10 +75,14 @@ export function Controls({
       <fieldset className="group">
         <legend>Arma</legend>
         <select className="select" aria-label="Ordigno" value={input.weaponId} onChange={(e) => patch({ weaponId: e.target.value })}>
-          {WEAPONS.map((w) => (
-            <option key={w.id} value={w.id}>
-              {w.short}
-            </option>
+          {[false, true].map((flying) => (
+            <optgroup key={String(flying)} label={flying ? "Da un aereo" : "Da una nave"}>
+              {WEAPONS.filter((w) => (w.kind === "air") === flying).map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.short}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
         <select className="select" aria-label="Schema di lancio" value={input.pattern} onChange={(e) => patch({ pattern: e.target.value as SimInput["pattern"] })}>
@@ -88,23 +96,27 @@ export function Controls({
 
       <fieldset className="group">
         <legend>Colpo</legend>
-        <Slider label="Quota del battello" value={input.axisDepth} min={10} max={300} step={1} unit="m" onChange={(axisDepth) => patch({ axisDepth })} />
-        {!contact && <Slider label="Quota di scoppio" value={input.burstDepth} min={5} max={320} step={1} unit="m" onChange={(burstDepth) => patch({ burstDepth })} />}
+        {air ? (
+          <Slider label={input.axisDepth <= floating + 0.5 ? "Quota del battello: a galla" : "Quota del battello"} value={input.axisDepth} min={floating} max={AIR_MAX_M} step={0.5} unit="m" onChange={(axisDepth) => patch({ axisDepth })} />
+        ) : (
+          <Slider label="Quota del battello" value={input.axisDepth} min={10} max={300} step={1} unit="m" onChange={(axisDepth) => patch({ axisDepth })} />
+        )}
+        {!contact && <Slider label="Quota di scoppio" value={input.burstDepth} min={5} max={air ? AIR_MAX_M : 320} step={air ? 0.2 : 1} unit="m" onChange={(burstDepth) => patch({ burstDepth })} />}
         <Slider label="Scarto laterale (dritta +)" value={input.missZ} min={-60} max={60} step={1} unit="m" onChange={(missZ) => patch({ missZ })} />
         <Slider label="Scarto longitudinale (prua +)" value={input.missX} min={-60} max={60} step={1} unit="m" onChange={(missX) => patch({ missX })} />
         <details className="adv">
-          <summary>Schema, moto e spoletta</summary>
+          <summary>{air ? "Fila, rotta e moto" : "Schema, moto e spoletta"}</summary>
           {!contact && input.pattern !== "single" && (
-            <Slider label="Passo dello schema" value={input.spacing} min={10} max={70} step={1} unit="m" onChange={(spacing) => patch({ spacing })} />
+            <Slider label={air ? "Intervallo fra le bombe" : "Passo dello schema"} value={input.spacing} min={air ? 8 : 10} max={70} step={1} unit="m" onChange={(spacing) => patch({ spacing })} />
           )}
-          <Slider label="Orientamento" value={input.heading} min={-180} max={180} step={5} unit="°" onChange={(heading) => patch({ heading })} />
+          <Slider label={air ? "Rotta dell’aereo (0° da poppa)" : "Orientamento"} value={input.heading} min={-180} max={180} step={5} unit="°" onChange={(heading) => patch({ heading })} />
           <Slider label="Velocità del battello" value={input.speedKn} min={0} max={17} step={0.5} unit="nodi" onChange={(speedKn) => patch({ speedKn })} />
-          {!contact && <Slider label="Armamento all’urto" value={input.armWindow} min={0} max={25} step={1} unit="m" onChange={(armWindow) => patch({ armWindow })} />}
+          {!contact && !air && <Slider label="Armamento all’urto" value={input.armWindow} min={0} max={25} step={1} unit="m" onChange={(armWindow) => patch({ armWindow })} />}
           <label className="check">
             <input type="checkbox" checked={input.applyDrift} onChange={(e) => patch({ applyDrift: e.target.checked })} /> Includi la deriva
           </label>
           <p className="note">
-            In {n(result.sinkTimeS, 0)} s di discesa, a {n(input.speedKn, 1)} nodi, il battello percorre {n(input.speedKn * 0.514444 * result.sinkTimeS, 0)} m verso prua
+            {air ? "Il pilota mira già in avanti: la deriva conta solo nei secondi in acqua. " : ""}In {n(result.sinkTimeS, 0)} s di discesa, a {n(input.speedKn, 1)} nodi, il battello percorre {n(input.speedKn * 0.514444 * result.sinkTimeS, 0)} m verso prua
             rispetto al punto mirato.
           </p>
         </details>

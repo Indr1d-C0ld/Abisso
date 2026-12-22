@@ -6,10 +6,13 @@ import { CameraRig, CameraShare, EYE, GuidedCamera, type Focus } from "@/compone
 import { Hull } from "@/components/abisso/scene/Hull";
 import { clampT } from "@/components/abisso/scene/hullMesh";
 import { boatById } from "@/data/boats";
-import type { SimInput } from "@/data/types";
+import type { AircraftId, SimInput } from "@/data/types";
+import { weaponById } from "@/data/weapons";
+import { Aircraft } from "@/render/effects/AirAttack";
 import { BubbleCloud, ChargeTrails, Flash, GasBubbles } from "@/render/effects/Burst";
 import { Debris } from "@/render/effects/Debris";
 import { oilSpread } from "@/render/effects/oil";
+import { Plumes } from "@/render/effects/Plumes";
 import { Charges, Jets, ShockFronts, SurfaceDome } from "@/render/effects/Reconstruction";
 import { Environment } from "@/render/environment";
 import { createLook, LookContext } from "@/render/look";
@@ -52,6 +55,8 @@ function PlayerClock() {
 }
 
 type ViewProps = {
+  /** L'aereo del caso storico, se il caso lo nomina. */
+  aircraft?: AircraftId;
   skin: boolean;
   sea: boolean;
   quality: "alta" | "media";
@@ -74,6 +79,7 @@ function Stage({
   skin,
   sea,
   quality,
+  aircraft,
   follow = false,
   minDuration = 0,
   probe,
@@ -200,6 +206,8 @@ function Stage({
       <BubbleCloud timeline={timeline} />
       <Jets timeline={timeline} report={report} />
       <Debris boat={boat} result={result} timeline={timeline} depth0={input.axisDepth} />
+      {timeline.tracks[0]?.air && <Aircraft timeline={timeline} kind={aircraft ?? weaponById(input.weaponId).aircraft ?? "liberator"} />}
+      {atlantic && sea && <Plumes timeline={timeline} weqKg={result.weq} quality={quality} />}
       {atlantic && sea && <SurfaceDome timeline={timeline} report={report} surfaceY={timeline.surfaceY} />}
       {!atlantic && (
         <group ref={floor}>
@@ -238,6 +246,7 @@ export function Scene({
   skin,
   sea,
   quality,
+  aircraft,
   follow,
   minDuration,
   probe,
@@ -286,6 +295,7 @@ export function Scene({
           skin={skin}
           sea={sea}
           quality={quality}
+          aircraft={aircraft}
           follow={follow}
           minDuration={minDuration}
           probe={probe}

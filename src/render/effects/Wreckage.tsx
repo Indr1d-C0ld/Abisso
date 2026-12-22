@@ -142,7 +142,10 @@ function beam(points: THREE.Vector3[], nIn: THREE.Vector3, web: number, flange: 
   return g;
 }
 
-function darkness(w: Wound, patch: Patch): THREE.BufferGeometry {
+/** Mezze misure dello scafo a una data x: la conca buia non deve sporgere dove è sottile. */
+export type Envelope = (x: number) => { half: number; top: number; bottom: number };
+
+function darkness(w: Wound, patch: Patch, within: Envelope): THREE.BufferGeometry {
   // Fondo buio: una conca dietro il foro, perché di traverso non si veda l'acqua dall'altra parte.
   const bowl: Mesh = { pos: [], col: [], idx: [] };
   const RB = w.hole * 1.08;
@@ -151,6 +154,9 @@ function darkness(w: Wound, patch: Patch): THREE.BufferGeometry {
       const r = RB * Math.sin(((j / 8) * Math.PI) / 2);
       const th = (i / 28) * Math.PI * 2;
       const p = patch.at(r * Math.cos(th), r * Math.sin(th), 0.10 + (0.9 + 0.9 * w.hole) * Math.sqrt(Math.max(0, 1 - (r / RB) ** 2)));
+      const e = within(p.x);
+      p.z = THREE.MathUtils.clamp(p.z, -e.half, e.half);
+      p.y = THREE.MathUtils.clamp(p.y, e.bottom, e.top);
       bowl.pos.push(p.x, p.y, p.z);
       bowl.col.push(0.012, 0.012, 0.012);
       if (j < 8 && i < 28) {
@@ -213,7 +219,7 @@ function structure(w: Wound, patch: Patch): THREE.BufferGeometry[] {
   return list;
 }
 
-export function Wreckage({ wounds, planes, probe, frame }: { wounds: Wound[]; planes: THREE.Plane[]; probe: SkinProbe | null; frame: number }) {
+export function Wreckage({ wounds, planes, probe, frame, within }: { within: Envelope; wounds: Wound[]; planes: THREE.Plane[]; probe: SkinProbe | null; frame: number }) {
   const look = useLook();
   const geos = useMemo(() => {
     const torn = wounds.filter((w) => w.hole > 0.2);
@@ -223,8 +229,8 @@ export function Wreckage({ wounds, planes, probe, frame }: { wounds: Wound[]; pl
     const p = mergeGeometries(torn.map((w, i) => petals(w, patches[i])));
     const s = mergeGeometries(inner);
     inner.forEach((g) => g.dispose());
-    return { petals: p, structure: s, dark: mergeGeometries(torn.map((w, i) => darkness(w, patches[i]))) };
-  }, [wounds, probe, frame]);
+    return { petals: p, structure: s, dark: mergeGeometries(torn.map((w, i) => darkness(w, patches[i], within))) };
+  }, [wounds, probe, frame, within]);
   const mats = useMemo(() => {
     const make = (o: THREE.MeshStandardMaterialParameters, w: { scale: number; rust: number }) =>
       applyWeathering(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o }), look, w);

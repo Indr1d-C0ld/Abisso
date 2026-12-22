@@ -101,7 +101,14 @@ export function Method() {
       <p>
         Il verdetto è lo stato finale del compartimento. L’orologio è un’altra cosa: Q = 0,62 · A · √(2 g H), con H la quota dell’asse. Il volume è il cilindro del Druckkörper per la lunghezza del locale, ridotto al 65% perché le macchine occupano il resto. Le aree — 8 cm² una falla, 80 uno squarcio da allagamento, 400 una rottura — sono ipotesi di studio, non rilievi. Il tempo è inversamente proporzionale all’area: la fascia è un fattore tre. Se l’aria sfoga, il locale va pieno. Se resta intrappolata, l’ingresso si ferma quando la pressione interna eguaglia quella esterna, a 1 − 1/P. Le tonnellate si confrontano con la differenza tra dislocamento in immersione e in superficie: è una scala, non un calcolo di assetto. Le pompe non sono in cifra, perché una portata in metri cubi l’ora non tiene una falla in metri cubi al minuto.
       </p>
-      <h3>8. Il verdetto</h3>
+      <h3>8. Bombe d’aereo</h3>
+      <p>
+        L’aereo passa a 30 m di quota e 175 nodi, come nel primo attacco a U-569, e sgancia una fila di bombe a intervalli regolari. Cadono per 2,5 s, affondano a circa 3 m/s ed esplodono alla quota della spoletta. Una bomba che cadrebbe sul ponte scivola in mare dal lato più vicino e scoppia lì accanto: accadde su U-118, qui vale come regola. Un battello sorpreso a galla non ha aria da soffiare: resta su finché l’acqua entrata non supera la sua riserva di spinta, poi affonda.
+      </p>
+      <p>
+        Il raggio di rottura viene dalla stessa formula delle armi di nave, senza ritocchi: per un VIIC a galla dà circa un sesto in meno dei raggi letali usati dagli analisti della marina americana (OEG Report 51). Vicino alla superficie la bolla sfoga in aria al primo respiro, quindi non collassa e non fa getto. Le colonne d’acqua partono con la velocità calcolata, la loro forma è resa.
+      </p>
+      <h3>9. Il verdetto</h3>
       <ul>
         <li>Rottura di un compartimento, o allagamento di due: perdita probabile.</li>
         <li>Un solo compartimento allagato, fasciame non aperto: danno grave. Qualche battello è tornato con un locale perso. Non è la regola, e non è impossibile.</li>
@@ -169,7 +176,7 @@ export function Archive() {
       <figure className="figure">
         <img src={`${import.meta.env.BASE_URL}archive/u426.jpg`} alt="U-426, Tipo VIIC, che affonda di poppa dopo l'attacco di un Sunderland, 8 gennaio 1944" loading="lazy" />
         <figcaption>
-          U-426, Tipo VIIC, 8 gennaio 1944, già a picco di poppa dopo l’attacco di un Sunderland. IWM C 4081, Crown Copyright scaduto. La perdita qui è aerea: bombe di profondità, non il bidone di poppa di un cacciatorpediniere. Il modello di questa piattaforma tratta le armi di nave.
+          U-426, Tipo VIIC, 8 gennaio 1944, già a picco di poppa dopo l’attacco di un Sunderland. IWM C 4081, Crown Copyright scaduto. La perdita qui è aerea: bombe di profondità, non il bidone di poppa di un cacciatorpediniere. Lo stesso tipo di attacco si può provare nello Studio: «Da un aereo», nell’elenco delle armi.
         </figcaption>
       </figure>
 
@@ -265,7 +272,7 @@ export function Archive() {
           <tr><th>Servizio</th><td>{weapon.service}</td></tr>
           <tr><th>Carica</th><td>{n(weapon.chargeKg, 1)} kg di {weapon.explosive}</td></tr>
           <tr><th>Peso dell’arma</th><td>{n(weapon.totalKg, 0)} kg</td></tr>
-          <tr><th>Discesa</th><td>{n(weapon.sinkMps, 2)} m/s</td></tr>
+          <tr><th>Discesa</th><td>{n(weapon.sinkMps, 2)} m/s{weapon.kind === "air" ? " in acqua (stima), dopo 2,5 s di caduta in aria" : ""}</td></tr>
           <tr><th>Spoletta fino a</th><td>{weapon.kind === "contact" ? "solo contatto" : `${n(weapon.maxSetM, 0)} m`}</td></tr>
           <tr><th>Raggio di rottura di modello</th><td>{n(radius, 1)} m su un VIIC a 75 m, al traverso</td></tr>
           {weapon.eraRadiusLabel && (
