@@ -158,6 +158,20 @@
   touch-action: none;
 }
 
+/* Finché arriva il motore 3D: stesso fondo della scena che seguirà, per non lampeggiare. */
+.scene-wait {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  color: #dfe8e4;
+  background: #14525f;
+}
+.scene-wait[data-mode="controllo"] {
+  color: #3d4742;
+  background: #d5ddd6;
+}
+
 .viewport canvas {
   display: block;
   width: 100%;

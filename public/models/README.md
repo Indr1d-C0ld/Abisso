@@ -3,6 +3,11 @@
 Generati con Thrixel, progetto "ABISSO".
 Unità glTF = metri, Y in alto. Texture WebP: 1024 px per gli ordigni, 2048 px per gli scafi.
 
+Geometria compressa con `EXT_meshopt_compression` (`node scripts/comprimi-modelli.mjs`, che salta i
+file già compressi): 33 MB sono diventati 15,5, con uno scarto massimo di 1 mm sulle posizioni e
+0,06° sulle normali. Nodi, nomi, materiali e texture non cambiano. Gli originali sono nella storia
+di git, fino al commit `da6224d`.
+
 I modelli sono **rivestimenti visivi**: il calcolo usa solo i dati in `src/data/` e la
 geometria parametrica in `src/sim/shape.ts`. Le misure date al generatore sono marcate:
 

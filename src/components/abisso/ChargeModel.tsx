@@ -42,5 +42,3 @@ export function ChargeModel({
     </group>
   );
 }
-
-for (const m of Object.values(CHARGE_MODELS)) useGLTF.preload(m.url);

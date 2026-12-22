@@ -1,10 +1,10 @@
 import { useMemo } from "react";
-import { Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Batteries } from "@/components/abisso/Batteries";
 import { CompareRead } from "@/components/abisso/CompareRead";
 import { ConsequencesRead } from "@/components/abisso/ConsequencesRead";
 import { EventCard } from "@/components/abisso/Events";
 import { Interior } from "@/components/abisso/Interior";
+import { ColeChart, EffectChart } from "@/components/abisso/report/LazyCharts";
 import { BubbleRead, ColeRead, FloodRead, InitialRead } from "@/components/abisso/report/PhysicsReads";
 import { OddsRead } from "@/components/abisso/OddsRead";
 import { ResponseRead } from "@/components/abisso/ResponseRead";
@@ -221,8 +221,6 @@ function Damage({ input, result }: { input: SimInput; result: SimResult }) {
   );
 }
 
-const AXIS = { stroke: "#1c1914", tick: { fill: "#1c1914", fontSize: 11 } };
-
 function Physics({ input, result }: { input: SimInput; result: SimResult }) {
   const tl = useMemo(() => buildTimeline(input, result), [input, result]);
   // Rallentamento vero della fase dell'onda, quello della barra del tempo.
@@ -257,28 +255,8 @@ function Physics({ input, result }: { input: SimInput; result: SimResult }) {
       </Section>
       <Section title="Pressione ed effetto con la distanza" value="Cole 1948">
         <div className="paper">
-          <div style={{ height: 180 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={result.coleSeries}>
-                <XAxis dataKey="r" {...AXIS} unit=" m" />
-                <YAxis {...AXIS} unit=" MPa" width={56} />
-                <Tooltip />
-                <Line type="monotone" dataKey="p" name="Cole" stroke="#b5523a" dot={false} strokeWidth={2} />
-                {result.markerR != null && <ReferenceLine x={Math.round(result.markerR)} stroke="#8c7040" />}
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-          <div style={{ height: 160 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={result.effectSeries}>
-                <XAxis dataKey="r" {...AXIS} unit=" m" />
-                <YAxis {...AXIS} domain={[0, 1]} width={32} />
-                <Tooltip />
-                <Line type="monotone" dataKey="s" name="Effetto" stroke="#8c7040" dot={false} strokeWidth={2} />
-                <ReferenceLine x={Math.round(result.rSplitBeam)} stroke="#b5523a" />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+          <ColeChart result={result} />
+          <EffectChart result={result} />
           <p className="note">
             In alto la pressione di Cole per questa carica. In basso l’effetto sul Druckkörper alla scala di questo scafo e di questa quota. La riga
             verticale è il raggio di rottura al traverso

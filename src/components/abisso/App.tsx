@@ -2,6 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { Controls } from "@/components/abisso/Controls";
 import { Archive, Method } from "@/components/abisso/Dossier";
 import { EventLibrary } from "@/components/abisso/Events";
+import { preloadModels } from "@/components/abisso/preload";
 import { Report } from "@/components/abisso/Report";
 import { SHORTCUTS, useShortcuts } from "@/components/abisso/useShortcuts";
 import { Viewport, type Other } from "@/components/abisso/Viewport";
@@ -46,6 +47,8 @@ export function App() {
   const dismissLinkNote = useAbisso((s) => s.dismissLinkNote);
   useEffect(() => {
     hydrate();
+    const now = useAbisso.getState();
+    if (now.skin) preloadModels(now.input);
     // Un link incollato in una pagina già aperta cambia solo il cancelletto: niente ricarica.
     window.addEventListener("hashchange", openLink);
     return () => window.removeEventListener("hashchange", openLink);

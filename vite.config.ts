@@ -14,13 +14,15 @@ export default defineConfig({
   build: {
     target: "es2022",
     chunkSizeWarningLimit: 2000,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: (id) => {
-          if (!id.includes("node_modules")) return undefined;
-          if (/[\\/](three|@react-three)[\\/]/.test(id)) return "three";
-          if (/[\\/](recharts|d3-[^\\/]+|victory-vendor)[\\/]/.test(id)) return "charts";
-          return "vendor";
+        // React da solo, così l'interfaccia non trascina il motore 3D (che ha il suo pezzo, con
+        // un nome stabile da un rilascio all'altro). Il resto lo dividono gli import().
+        codeSplitting: {
+          groups: [
+            { name: "react", test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 2 },
+            { name: "three", test: /[\\/]node_modules[\\/]three[\\/]build[\\/]/, priority: 1 },
+          ],
         },
       },
     },

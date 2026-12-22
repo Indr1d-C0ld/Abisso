@@ -1,4 +1,4 @@
-import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { FloodChart, ShockChart } from "@/components/abisso/report/LazyCharts";
 import { bubblePeriod, bubbleRadius, coleBreakdown, coleMPa, initialShock, n, type ChargeResult, type FloodReport, type SimResult } from "@/sim/model";
 
 export function ColeRead({ weq, r, hasHit }: { weq: number; r: number; hasHit: boolean }) {
@@ -90,17 +90,7 @@ export function FloodRead({ flood }: { flood: FloodReport }) {
       <p>
         Il verdetto è lo stato finale. Qui il locale si riempie. H è la quota dell’asse, {n(flood.depthM, 0)} m. Il volume è il cilindro del Druckkörper per la lunghezza del compartimento, al 65%: le macchine occupano il resto, e il 65% è un’ipotesi. L’area anche: falle 8 cm², allagamento 80, rottura 400. Un fattore tre sull’area sposta il tempo di altrettanto.
       </p>
-      <div style={{ height: 150 }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={flood.series}>
-            <XAxis dataKey="t" stroke="#1c1914" tick={{ fill: "#1c1914", fontSize: 11 }} unit=" min" tickFormatter={(v: number) => n(v, 1)} />
-            <YAxis stroke="#1c1914" tick={{ fill: "#1c1914", fontSize: 11 }} domain={[0, 1]} width={36} tickFormatter={(v: number) => n(v, 1)} />
-            <Tooltip formatter={(v) => n(Number(v), 2)} labelFormatter={(v) => `${n(Number(v), 1)} min`} />
-            <Line type="monotone" dataKey="free" name="Sfogo" stroke="#b5523a" dot={false} strokeWidth={2} />
-            <Line type="monotone" dataKey="trapped" name="Aria intrappolata" stroke="#8c7040" dot={false} strokeWidth={2} />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
+      <FloodChart series={flood.series} />
       <p className="note">
         {flood.worstName}. Rosso: l’aria sfoga, il locale va pieno. Ottone: l’aria si comprime e l’ingresso si ferma al {n(worst.trappedFill * 100, 0)}% del volume.
       </p>
@@ -151,16 +141,7 @@ export function InitialRead({ result }: { result: SimResult }) {
       <p>
         {pass.id}. Il salto arriva a {n(s.travelMs, 2)} ms. La salita non è disegnata: è più breve di θ. Poi la coda, con θ = {n(s.thetaMs, 2)} ms. In un θ passa il {n(s.share1 * 100, 0)}% dell’impulso, in tre θ il {n(s.share3 * 100, 0)}%.
       </p>
-      <div style={{ height: 150 }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={s.profile}>
-            <XAxis dataKey="t" stroke="#1c1914" tick={{ fill: "#1c1914", fontSize: 11 }} unit=" ms" tickFormatter={(v: number) => n(v, 2)} />
-            <YAxis stroke="#1c1914" tick={{ fill: "#1c1914", fontSize: 11 }} unit=" MPa" width={64} tickFormatter={(v: number) => n(v, 0)} />
-            <Tooltip formatter={(v) => `${n(Number(v), 2)} MPa`} labelFormatter={(v) => `${n(Number(v), 2)} ms dopo l’arrivo`} />
-            <Line type="monotone" dataKey="p" name="Coda" stroke="#b5523a" dot={false} strokeWidth={2} />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
+      <ShockChart profile={s.profile} />
       <table className="factors">
         <tbody>
           <tr>

@@ -2,8 +2,10 @@ import { ALL_BOATS, BIBLIO, boatById } from "@/data/boats";
 import { WEAPONS } from "@/data/weapons";
 import { n, referenceRadius } from "@/sim/model";
 import { outerPoint, stationRadii } from "@/sim/shape";
-import { useState } from "react";
-import { ModelGallery } from "@/components/abisso/ModelGallery";
+import { lazy, Suspense, useState } from "react";
+
+// La galleria porta con sé three.js: arriva con l'Archivio, non prima.
+const ModelGallery = lazy(() => import("@/components/abisso/ModelGallery").then((m) => ({ default: m.ModelGallery })));
 
 const SECTION_IDS = ["ii-b", "vii-c", "ix-c", "xb", "xxi"] as const;
 
@@ -135,7 +137,9 @@ export function Archive() {
       <p>
         Battelli e ordigni in scala reale. Sono rivestimenti visivi generati per questo studio: il calcolo del danno usa lo scafo parametrico, che qui si può sovrapporre per confronto. Misure e fonti in <code>public/models/README.md</code>.
       </p>
-      <ModelGallery />
+      <Suspense fallback={<p className="note">Preparo i modelli…</p>}>
+        <ModelGallery />
+      </Suspense>
 
       <figure className="figure">
         <img src={`${import.meta.env.BASE_URL}archive/viic-plan.jpg`} alt="Piano generale di un U-Boot Tipo VIIC, disegno tecnico della Marina statunitense" loading="lazy" />

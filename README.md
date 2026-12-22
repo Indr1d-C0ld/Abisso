@@ -9,6 +9,8 @@ documentato resta sempre separato da ciò che è ipotesi.
 
 **Online: <https://timrouter.dns.army/abisso/>**
 
+[![Test](https://github.com/Indr1d-C0ld/Abisso/actions/workflows/test.yml/badge.svg)](https://github.com/Indr1d-C0ld/Abisso/actions/workflows/test.yml)
+
 ![Squarcio nel fianco di un Tipo VIIC: lamiera strappata in petali, ordinate piegate, vernice saltata](docs/img/squarcio.jpg)
 
 > Modello di studio, non strumento operativo. Ogni formula dichiara la sua fonte e il suo
@@ -104,10 +106,16 @@ Serve Node.js 22 o successivo.
 ```bash
 npm install
 npm run dev        # http://localhost:8080
-npm test           # 85 test: calibrazione, catalogo, fisica, casi storici, video, interfaccia, resa, link, probabilità
+npm test           # 87 test: calibrazione, catalogo, fisica, casi storici, video, interfaccia, resa, link, probabilità, caricamento
 npm run build      # controllo dei tipi + sito statico in dist/
 npm run smoke      # screenshot headless (richiede `npm run preview` attivo)
+node scripts/comprimi-modelli.mjs   # comprime i GLB nuovi in public/models
 ```
+
+**Che cosa si scarica.** All'apertura circa 1,9 MB: interfaccia, motore 3D, il battello e l'arma del
+caso. Comandi e report compaiono mentre il motore 3D è ancora in viaggio; altri modelli, galleria e
+grafici arrivano quando servono. I modelli sono compressi con `EXT_meshopt_compression`, con uno
+scarto di posizione sotto il millimetro.
 
 Il build è un sito statico con base relativa: si serve da qualunque cartella. I font sono
 ospitati localmente, senza risorse esterne a runtime. L'interfaccia è in italiano ed è
@@ -165,12 +173,14 @@ Le fonti complete, con pagine e collegamenti, sono in:
 | `src/state/link.ts` | Un caso in un indirizzo, da condividere |
 | `src/sim/shape.ts` | Geometria parametrica degli scafi per famiglia |
 | `src/render/` | Shader del danno, mare e cielo, post-processing, effetti, esportazione (`webm.ts` scrive il contenitore) |
-| `src/components/abisso/` | Interfaccia: `Controls`, `Viewport`, `Report`, scena (React Three Fiber), casi, archivio, metodo |
+| `src/components/abisso/` | Interfaccia: `Controls`, `Viewport`, `Report`, casi, archivio, metodo |
+| `src/components/abisso/scene/` | La scena (React Three Fiber): scafo, camere, interni, appendici; il palco è `Scene.tsx` |
 | `src/data/` | Battelli, ordigni, eventi storici, batterie, struttura interna |
 | `public/models/` | Modelli 3D in formato GLB, con provenienza in `README.md` |
 | `public/archive/` | Tavole e fotografie d'archivio di dominio pubblico |
 | `tests/` | `node:test` con alias `@/` (vedi `tests/alias.mjs`) |
-| `scripts/` | Smoke test, fotogrammi dello studio e dei casi storici con Chromium |
+| `scripts/` | Smoke test, fotogrammi dello studio e dei casi storici con Chromium, compressione dei modelli |
+| `.github/workflows/` | A ogni push: tipi, stile, test, compilazione e prova della pagina in Chrome |
 
 ## Resa grafica
 

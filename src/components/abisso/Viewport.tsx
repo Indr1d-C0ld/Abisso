@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { EventOverlay } from "@/components/abisso/EventOverlay";
-import { Scene } from "@/components/abisso/Scene";
+import { Boundary } from "@/components/abisso/scene/Boundary";
 import { TimelineBar } from "@/components/abisso/TimelineBar";
 import { Segmented } from "@/components/abisso/ui";
 import { toggleFullscreen } from "@/components/abisso/useShortcuts";
@@ -10,6 +10,10 @@ import type { SimInput } from "@/data/types";
 import { usePlayer } from "@/render/player";
 import { describeHit, LEVEL_LABEL, n, type SimResult } from "@/sim/model";
 import { CAM_LABEL, useAbisso, type Finish } from "@/state/store";
+
+// Il motore 3D pesa più di tutto il resto: parte subito, ma comandi e rapporto non lo aspettano.
+const engine = import("@/components/abisso/Scene");
+const Scene = lazy(() => engine.then((m) => ({ default: m.Scene })));
 
 export type Other = { title: string; input: SimInput; result: SimResult; duration: number };
 
@@ -59,20 +63,24 @@ export function Viewport({
   );
   return (
     <section className={`viewport ${hidden ? "pane-hide" : ""}`} aria-label="Ricostruzione">
-      {other ? (
-        <div className="split">
-          <div className="split-pane">
-            {main}
-            <Tag title="Caso corrente" outcome={result.outcomeLabel} />
-          </div>
-          <div className="split-pane">
-            <Scene {...view} input={other.input} result={other.result} follow probe={null} selected={null} onHit={() => {}} onMiss={() => {}} />
-            <Tag title={other.title} outcome={other.result.outcomeLabel} />
-          </div>
-        </div>
-      ) : (
-        main
-      )}
+      <Boundary>
+        <Suspense fallback={<p className="scene-wait" data-mode={s.finish} role="status">Preparo la scena 3D…</p>}>
+          {other ? (
+            <div className="split">
+              <div className="split-pane">
+                {main}
+                <Tag title="Caso corrente" outcome={result.outcomeLabel} />
+              </div>
+              <div className="split-pane">
+                <Scene {...view} input={other.input} result={other.result} follow probe={null} selected={null} onHit={() => {}} onMiss={() => {}} />
+                <Tag title={other.title} outcome={other.result.outcomeLabel} />
+              </div>
+            </div>
+          ) : (
+            main
+          )}
+        </Suspense>
+      </Boundary>
       {s.panels ? (
         <>
           <div className="hud">
