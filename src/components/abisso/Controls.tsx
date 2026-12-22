@@ -5,6 +5,7 @@ import type { Era, SimInput } from "@/data/types";
 import { PATTERN_LABEL, patternsFor, weaponById, WEAPONS } from "@/data/weapons";
 import { canRecord, exportImage, recordSequence, stopRecording } from "@/render/exporter";
 import { n, type SimResult } from "@/sim/model";
+import { caseUrl } from "@/state/link";
 import { useAbisso } from "@/state/store";
 
 const PRESETS: { label: string; patch: Partial<SimInput> }[] = [
@@ -150,6 +151,7 @@ function Cases({
           Conserva
         </button>
       </Export>
+      <ShareLink key={JSON.stringify(input)} />
       {cases.map((c) => (
         <div className="case" key={c.id} data-on={compareId === c.id}>
           <button type="button" className="case-open" title="Riapri questo caso" onClick={() => loadCase(c.id)}>
@@ -209,6 +211,34 @@ function Export({ captions, children }: { captions: () => string[]; children: Re
       </div>
       {recording && <p className="note">Fotogramma per fotogramma: tieni questa scheda in primo piano. Il video WebM si salva alla fine.</p>}
       {failed && <p className="note">Il video non è stato creato: questo browser non codifica VP8 o VP9 a questa misura.</p>}
+    </>
+  );
+}
+
+/** Copia l'indirizzo del caso corrente. Si rimonta quando il caso cambia: l'avviso vale solo per quello copiato. */
+function ShareLink() {
+  const input = useAbisso((s) => s.input);
+  const eventId = useAbisso((s) => s.eventId);
+  const [state, setState] = useState<"pronto" | "copiato" | "a mano">("pronto");
+  const url = caseUrl(input, eventId);
+  return (
+    <>
+      <button
+        type="button"
+        className="ghost"
+        title="Chi lo apre vede questo stesso caso, ricalcolato nel suo browser"
+        onClick={() => {
+          // Fuori da https gli appunti non ci sono: si mostra l'indirizzo da copiare a mano.
+          const copy = navigator.clipboard?.writeText(url) ?? Promise.reject(new Error("appunti non disponibili"));
+          copy.then(
+            () => setState("copiato"),
+            () => setState("a mano"),
+          );
+        }}
+      >
+        {state === "copiato" ? "Link copiato" : "Copia link al caso"}
+      </button>
+      {state === "a mano" && <input className="link-field" readOnly aria-label="Link al caso" value={url} autoFocus onFocus={(e) => e.currentTarget.select()} />}
     </>
   );
 }

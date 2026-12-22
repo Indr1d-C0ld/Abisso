@@ -506,7 +506,7 @@ const OUTCOME_LABEL: Record<Outcome, string> = {
   collasso: "Collasso idrostatico",
 };
 
-function outcomeOf(hydro: boolean, comps: CompResult[]): Outcome {
+export function outcomeOf(hydro: boolean, comps: CompResult[]): Outcome {
   if (hydro) return "collasso";
   const ruptured = comps.some((c) => c.level === "rottura");
   const flooded = comps.filter((c) => c.level === "allagamento" || c.level === "rottura").length;
@@ -542,18 +542,12 @@ function zonePoint(boat: Boat, t: number, kind: (typeof ZONES)[number]["kind"]) 
   return { x: s.x, y: 0, z: 0 };
 }
 
-export function evaluate(input: SimInput): SimResult {
-  const boat = boatById(input.boatId);
-  const weapon = weaponById(input.weaponId);
+/** Dove e come scoppia ogni carica dello schema. */
+export function fireCharges(input: SimInput, boat: Boat, weapon: Weapon, driftM: number): ChargeResult[] {
   const energy = chargeEnergy(weapon);
   const contact = weapon.kind === "contact";
-  const sinkDepth = contact ? input.axisDepth : input.burstDepth;
-  const sinkTimeS = sinkDepth / Math.max(0.4, weapon.sinkMps);
-  const driftM = input.applyDrift ? input.speedKn * 0.514444 * sinkTimeS : 0;
   const top = boatTop(boat);
-  const fuzeBeyond = !contact && input.burstDepth > weapon.maxSetM + 0.1;
-
-  const raw = patternPoints(input.pattern, input.spacing).map((p, i) => {
+  return patternPoints(input.pattern, input.spacing).map((p, i) => {
     const [rx, rz] = rotate(p.x, p.z, input.heading);
     const x = rx + input.missX - driftM;
     const z = rz + input.missZ;
@@ -565,10 +559,12 @@ export function evaluate(input: SimInput): SimResult {
       ? "Nessun urto: l'Hedgehog non esplode in acqua."
       : "Scoppio in acqua libera alla quota di spoletta.";
 
+    // Fuori dalla pianta dello scafo la carica non può urtare: inutile seguirne la discesa.
+    const over = Math.abs(z) <= Math.max(boat.beam / 2, boat.towerW * 0.675) + 0.1 && Math.abs(x) <= boat.loa / 2 + 1;
     if (contact) {
       const yStart = top + 0.4;
       const yEnd = -stationRadii(boat, 0.5).ry - 1;
-      for (let yy = yStart; yy >= yEnd; yy -= 0.25) {
+      for (let yy = yStart; over && yy >= yEnd; yy -= 0.25) {
         if (intersectsHull(boat, input.era, x, yy, z)) {
           y = yy;
           yieldKind = "full";
@@ -578,7 +574,7 @@ export function evaluate(input: SimInput): SimResult {
       }
     } else if (yFuze < top + 0.3) {
       const yStart = top + 0.4;
-      for (let yy = yStart; yy >= yFuze; yy -= 0.25) {
+      for (let yy = yStart; over && yy >= yFuze; yy -= 0.25) {
         if (intersectsHull(boat, input.era, x, yy, z)) {
           const impactDepth = input.axisDepth - yy;
           const early = setDepth - impactDepth;
@@ -621,23 +617,39 @@ export function evaluate(input: SimInput): SimResult {
       depthM,
     } satisfies ChargeResult;
   });
+}
 
-  const compartments: CompResult[] = boat.compartments.map((c) => {
+/** Punti del corpo resistente in cui si legge il danno di ogni locale: dipendono solo dal battello. */
+const SAMPLES = new WeakMap<Boat, [number, number, number][][]>();
+function samplesOf(boat: Boat) {
+  let list = SAMPLES.get(boat);
+  if (!list) {
+    const steps = 6;
+    list = boat.compartments.map((c) => {
+      const { x0, x1 } = compX(boat, c.a, c.b);
+      return Array.from({ length: steps + 1 }, (_, i): [number, number, number][] => {
+        const x = x0 + ((x1 - x0) * i) / steps;
+        const r = Math.max(0.25, stationRadii(boat, clamp(x / boat.loa + 0.5, 0, 1)).phr || boat.phDiameter / 2);
+        return [
+          [x, r, 0],
+          [x, -r, 0],
+          [x, 0, r],
+          [x, 0, -r],
+        ];
+      }).flat();
+    });
+    SAMPLES.set(boat, list);
+  }
+  return list;
+}
+
+/** Danno locale per locale nel corpo resistente. */
+export function damageOf(boat: Boat, raw: ChargeResult[]): CompResult[] {
+  const pts = samplesOf(boat);
+  return boat.compartments.map((c, k) => {
     const { x0, x1 } = compX(boat, c.a, c.b);
     let severity = 0;
-    const steps = 6;
-    for (let i = 0; i <= steps; i++) {
-      const x = x0 + ((x1 - x0) * i) / steps;
-      const s = stationRadii(boat, clamp(x / boat.loa + 0.5, 0, 1));
-      const r = Math.max(0.25, s.phr || boat.phDiameter / 2);
-      const pts: [number, number, number][] = [
-        [x, r, 0],
-        [x, -r, 0],
-        [x, 0, r],
-        [x, 0, -r],
-      ];
-      for (const p of pts) severity = Math.max(severity, severityAtPoint(raw, p[0], p[1], p[2], "ph"));
-    }
+    for (const p of pts[k]) severity = Math.max(severity, severityAtPoint(raw, p[0], p[1], p[2], "ph"));
     const level = levelOf(severity);
     return {
       id: c.id,
@@ -651,6 +663,20 @@ export function evaluate(input: SimInput): SimResult {
       note: NOTES[level],
     };
   });
+}
+
+export function evaluate(input: SimInput): SimResult {
+  const boat = boatById(input.boatId);
+  const weapon = weaponById(input.weaponId);
+  const energy = chargeEnergy(weapon);
+  const contact = weapon.kind === "contact";
+  const sinkDepth = contact ? input.axisDepth : input.burstDepth;
+  const sinkTimeS = sinkDepth / Math.max(0.4, weapon.sinkMps);
+  const driftM = input.applyDrift ? input.speedKn * 0.514444 * sinkTimeS : 0;
+  const fuzeBeyond = !contact && input.burstDepth > weapon.maxSetM + 0.1;
+
+  const raw = fireCharges(input, boat, weapon, driftM);
+  const compartments = damageOf(boat, raw);
 
   const zones: ZoneResult[] = ZONES.map((z) => {
     let severity = 0;

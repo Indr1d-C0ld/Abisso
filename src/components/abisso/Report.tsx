@@ -6,6 +6,7 @@ import { ConsequencesRead } from "@/components/abisso/ConsequencesRead";
 import { EventCard } from "@/components/abisso/Events";
 import { Interior } from "@/components/abisso/Interior";
 import { BubbleRead, ColeRead, FloodRead, InitialRead } from "@/components/abisso/report/PhysicsReads";
+import { OddsRead } from "@/components/abisso/OddsRead";
 import { ResponseRead } from "@/components/abisso/ResponseRead";
 import { Schematic } from "@/components/abisso/Schematic";
 import { Section } from "@/components/abisso/ui";
@@ -144,6 +145,9 @@ function Outcome({ input, result, event, other }: Props) {
       <p className="note">Il verdetto è l'indice di danno del modello. La sorte è ciò che ne segue per peso, aria e quota: le due cose si leggono insieme, ma non sono la stessa.</p>
       <Section title="Geometria dell'attacco" value="profilo e pianta" open>
         <Schematic input={input} result={result} />
+      </Section>
+      <Section title="Probabilità di colpo" value="con la mira dell'epoca">
+        <OddsRead input={input} result={result} />
       </Section>
       <Section title="Il calcolo in parole">
         <div className="narrative">
@@ -358,6 +362,11 @@ function Sources({ input }: { input: SimInput }) {
         <li>
           <a href={`${REPO_DOCS}FONTI-CONSEGUENZE.md`} target="_blank" rel="noreferrer">
             Acqua, assetto, cloro, nafta e implosione
+          </a>
+        </li>
+        <li>
+          <a href={`${REPO_DOCS}FONTI-PROBABILITA.md`} target="_blank" rel="noreferrer">
+            Errori di mira e probabilità di colpo
           </a>
         </li>
       </ul>

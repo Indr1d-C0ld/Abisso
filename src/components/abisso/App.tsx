@@ -41,9 +41,15 @@ export function App() {
   const eventId = useAbisso((s) => s.eventId);
   const loadEvent = useAbisso((s) => s.loadEvent);
   const hydrate = useAbisso((s) => s.hydrate);
+  const openLink = useAbisso((s) => s.openLink);
+  const linkNote = useAbisso((s) => s.linkNote);
+  const dismissLinkNote = useAbisso((s) => s.dismissLinkNote);
   useEffect(() => {
     hydrate();
-  }, [hydrate]);
+    // Un link incollato in una pagina già aperta cambia solo il cancelletto: niente ricarica.
+    window.addEventListener("hashchange", openLink);
+    return () => window.removeEventListener("hashchange", openLink);
+  }, [hydrate, openLink]);
 
   const computed = useMemo(() => compute(input), [input]);
   // Il report può arrivare un attimo dopo la scena: trascinando un cursore conta quella.
@@ -80,6 +86,15 @@ export function App() {
           ))}
         </nav>
       </header>
+
+      {linkNote && (
+        <p className="link-note" role="status">
+          {linkNote}
+          <button type="button" className="case-act" aria-label="Chiudi l'avviso" onClick={dismissLinkNote}>
+            ✕
+          </button>
+        </p>
+      )}
 
       {tab === "casi" && (
         <EventLibrary

@@ -3,6 +3,7 @@ import { EVENTS } from "@/data/events";
 import type { Era, PatternId, SimInput } from "@/data/types";
 import { PATTERN_LABEL, patternsFor, WEAPONS } from "@/data/weapons";
 import type { HullProbe } from "@/sim/model";
+import { decodeCase } from "@/state/link";
 import { create } from "zustand";
 
 export const DEFAULT_INPUT: SimInput = {
@@ -146,8 +147,13 @@ type State = {
   selected: string | null;
   cases: SavedCase[];
   eventId: string | null;
+  /** Che cosa è successo con il link aperto; null se non ce n'era uno. */
+  linkNote: string | null;
   setTab: (t: Tab) => void;
   hydrate: () => void;
+  /** Apre il caso contenuto nell'indirizzo, se c'è, e poi ripulisce l'indirizzo. */
+  openLink: () => void;
+  dismissLinkNote: () => void;
   setMobile: (m: Mobile) => void;
   patch: (p: Partial<SimInput>) => void;
   boom: () => void;
@@ -183,9 +189,28 @@ export const useAbisso = create<State>((set, get) => ({
   selected: null,
   cases: [],
   eventId: null,
+  linkNote: null,
   setTab: (tab) => set({ tab }),
   setMobile: (mobile) => set({ mobile }),
-  hydrate: () => set({ input: loadInput(), cases: loadCases(), ...loadView() }),
+  hydrate: () => {
+    set({ input: loadInput(), cases: loadCases(), ...loadView() });
+    get().openLink();
+  },
+  openLink: () => {
+    const found = decodeCase(window.location.hash);
+    if (!found) return;
+    // Il caso è ormai nello stato: lasciarlo nell'indirizzo lo riaprirebbe a ogni ricarica,
+    // sopra le modifiche fatte nel frattempo.
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (found === "guasto") return set({ linkNote: "Il link non è valido o viene da un'altra versione: resta aperto il tuo ultimo caso." });
+    if ("eventId" in found) get().loadEvent(found.eventId);
+    else {
+      get().patch({ ...DEFAULT_INPUT, ...found.input });
+      set({ eventId: null, tab: "studio", reportTab: "esito" });
+    }
+    set({ linkNote: "Caso aperto da un link." });
+  },
+  dismissLinkNote: () => set({ linkNote: null }),
   patch: (p) => {
     const input = sanitize({ ...get().input, ...p });
     try {

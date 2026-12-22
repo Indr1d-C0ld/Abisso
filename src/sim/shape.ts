@@ -134,13 +134,22 @@ export function intersectsHull(boat: Boat, era: Era, x: number, y: number, z: nu
   return insideOuter(boat, x, y, z) || inTower(boat, x, y, z) || inWintergarten(boat, era, x, y, z);
 }
 
+/** Le 73 stazioni delle ricerche sullo scafo: dipendono solo dal battello, si calcolano una volta. */
+const STATIONS = new WeakMap<Boat, Station[]>();
+function stationsOf(boat: Boat) {
+  let list = STATIONS.get(boat);
+  if (!list) {
+    list = Array.from({ length: 73 }, (_, i) => stationRadii(boat, i / 72)).filter((s) => s.phr >= 0.08);
+    STATIONS.set(boat, list);
+  }
+  return list;
+}
+
 /** Distanza approssimata al fasciame del Druckkörper. Interna → distanza dalla lamiera. */
 export function distToPh(boat: Boat, px: number, py: number, pz: number) {
   let best = Infinity;
-  for (let i = 0; i <= 72; i++) {
-    const s = stationRadii(boat, i / 72);
-    if (s.phr < 0.08) continue;
-    const rad = Math.hypot(py, pz);
+  const rad = Math.hypot(py, pz);
+  for (const s of stationsOf(boat)) {
     const scale = rad < 1e-4 ? 0 : s.phr / rad;
     const cy = py * scale;
     const cz = pz * scale;
@@ -159,10 +168,8 @@ export function compX(boat: Boat, a: number, b: number) {
 export function nearestPhPoint(boat: Boat, px: number, py: number, pz: number): [number, number, number] {
   let best = Infinity;
   let out: [number, number, number] = [px, 0, 0];
-  for (let i = 0; i <= 72; i++) {
-    const s = stationRadii(boat, i / 72);
-    if (s.phr < 0.08) continue;
-    const rad = Math.hypot(py, pz);
+  const rad = Math.hypot(py, pz);
+  for (const s of stationsOf(boat)) {
     const k = rad < 1e-4 ? 0 : s.phr / rad;
     const cy = rad < 1e-4 ? -s.phr : py * k;
     const cz = pz * k;

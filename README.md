@@ -31,6 +31,10 @@ documentato resta sempre separato da ciò che è ipotesi.
 - **Risponde mentre si prova**: spostando un cursore la ricostruzione resta nel punto che si
   sta guardando e il danno cambia lì.
 - **Confronta** due casi affiancati con la stessa camera e la stessa barra del tempo.
+- **Stima la probabilità di colpo**: ripete l'attacco 8.000 volte con gli errori di mira misurati
+  allora (OEG Report 51, 1946), disegna dove cadono le salve e confronta con i risultati della guerra.
+- **Si condivide con un link**: chi lo apre vede lo stesso caso, ricalcolato nel suo browser. I dati
+  stanno dopo il `#`, quindi non arrivano al server.
 - **Ricostruisce casi storici** (U-99, U-110, U-175, U-202, U-505, U-736) con camera
   guidata e, fase per fase, una riga *Documentato* e una riga *Ipotesi*.
 - **Emerge in un mare vero**: onde, cielo coperto, schiuma dove lo scafo taglia l'acqua,
@@ -52,6 +56,14 @@ A sinistra il colpo, al centro la ricostruzione con i comandi della vista, a des
 | `A`, `I`, `S`, `L` | resa, struttura interna, soglie di danno, legenda |
 | `H`, `F` | nasconde i pannelli, schermo intero |
 | `?` | elenco completo |
+
+## Probabilità di colpo
+
+![Pianta di 900 attacchi per carica singola, Hedgehog e Squid, colorati per esito](docs/img/probabilita.jpg)
+
+Carica singola, Hedgehog e Squid contro lo stesso battello a 4 nodi. Ogni punto è il centro di una
+salva, il tratteggio contiene metà degli attacchi. La carica di profondità arriva quando la
+posizione nota è già vecchia di mezzo minuto; Hedgehog e Squid sparano in avanti e sbagliano meno.
 
 ## Galleria
 
@@ -92,7 +104,7 @@ Serve Node.js 22 o successivo.
 ```bash
 npm install
 npm run dev        # http://localhost:8080
-npm test           # 76 test: calibrazione, catalogo, fisica, casi storici, video, interfaccia, resa
+npm test           # 85 test: calibrazione, catalogo, fisica, casi storici, video, interfaccia, resa, link, probabilità
 npm run build      # controllo dei tipi + sito statico in dist/
 npm run smoke      # screenshot headless (richiede `npm run preview` attivo)
 ```
@@ -116,6 +128,7 @@ pensata per PC.
 | Assetto in immersione | Δ · BG · tan θ = w · x | USNA EN400 | BG stimato |
 | Aria compressa | VIIC: 12 bombole da 325 l a 205 at | M.Dv. 371,181 (1940) | verificato |
 | Risalita della nafta | legge di Johansen, 7,6 cm/s per gocce di 2 mm | Nordam et al. 2020 | diametro ipotizzato |
+| Errore di mira | E = √(60² + 240 v² + 22 v³) iarde, scalato con il tempo cieco | OEG Report 51, 1946 | verificato |
 | Implosione | compressione in 37 ms | Rule 2018 (USS Scorpion) | forma di resa |
 
 Le fonti complete, con pagine e collegamenti, sono in:
@@ -123,6 +136,7 @@ Le fonti complete, con pagine e collegamenti, sono in:
 - [`docs/FONTI-RISPOSTA.md`](docs/FONTI-RISPOSTA.md): bolla, getto, frusta, superficie
 - [`docs/FONTI-LAMIERA.md`](docs/FONTI-LAMIERA.md): lamiera, ordinate, spessori, petali
 - [`docs/FONTI-CONSEGUENZE.md`](docs/FONTI-CONSEGUENZE.md): acqua, assetto, cloro, nafta, implosione
+- [`docs/FONTI-PROBABILITA.md`](docs/FONTI-PROBABILITA.md): errori di mira, probabilità di colpo, confronto con la guerra
 - [`docs/PIANO-MOTORE-DANNI.md`](docs/PIANO-MOTORE-DANNI.md): piano delle fasi e stato
 
 ### Limiti dichiarati
@@ -134,6 +148,7 @@ Le fonti complete, con pagine e collegamenti, sono in:
 - La condotta dell'equipaggio (quando soffia le zavorre) è un'ipotesi.
 - Negli eventi storici lo scarto in metri quasi mai è documentato: è scelto dal modello,
   e la scheda lo dice.
+- La probabilità di colpo è più ottimista della storia, soprattutto per l'Hedgehog.
 - Non sono modellati pompe di sentina, timoni di profondità, artiglieria, armi aeree.
 
 ## Struttura
@@ -146,6 +161,8 @@ Le fonti complete, con pagine e collegamenti, sono in:
 | `src/sim/plate.ts` | Lamiera fra le ordinate, numero di danno, petali |
 | `src/sim/hydrostatics.ts` | Peso, assetto, soffiatura, caduta, emersione, implosione |
 | `src/sim/fate.ts` | Sorte ricostruita e motivi del verdetto, in parole |
+| `src/sim/odds.ts` | Probabilità di colpo: 8.000 attacchi con gli errori di mira dell'epoca |
+| `src/state/link.ts` | Un caso in un indirizzo, da condividere |
 | `src/sim/shape.ts` | Geometria parametrica degli scafi per famiglia |
 | `src/render/` | Shader del danno, mare e cielo, post-processing, effetti, esportazione (`webm.ts` scrive il contenitore) |
 | `src/components/abisso/` | Interfaccia: `Controls`, `Viewport`, `Report`, scena (React Three Fiber), casi, archivio, metodo |
