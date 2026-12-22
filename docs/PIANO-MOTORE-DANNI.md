@@ -175,6 +175,12 @@ guidata lungo le fasi, funzione del solo tempo a schermo; toccare la vista la re
 Regola di condotta dell'equipaggio corretta (emersione d'emergenza): ora i battelli che
 emersero nella storia emergono anche nel modello (test).
 
+### Rifiniture del 22/12/2026
+Mare con onde vere, cielo coperto e orizzonte; quota letta a ogni fotogramma senza
+ridisegnare React; raggi, cupola di spruzzo, nafta e detriti rifatti; regia che resta sott'acqua
+nei casi poco profondi e chiude a pelo d'acqua; barra del tempo a voci separate; video
+esportato fotogramma per fotogramma (WebCodecs) con durata e indice; anteprima social.
+
 ## 5. Ordine proposto
 
 **Fase 0 e Fase 1 insieme** (sono la priorità dichiarata: resa dei battelli e danno

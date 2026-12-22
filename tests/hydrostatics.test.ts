@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { evaluate } from "@/sim/model";
 import { DEFAULT_INPUT } from "@/state/store";
 import { boatById } from "@/data/boats";
+import { stationRadii } from "@/sim/shape";
 import { buildTimeline } from "@/sim/timeline";
 import {
   AIR_FREE_M3,
@@ -78,7 +79,10 @@ test("acqua entro la riserva: il battello emerge e si assesta", () => {
   const tl = buildTimeline(input, r);
   assert.ok(tl.hydro.tSurface !== null);
   const end = hydroAt(tl.hydro, tl.hydro.t0 + tl.hydro.span);
-  assert.equal(end.depth, surfacedDepth(boatById("vii-c")));
+  const viic = boatById("vii-c");
+  assert.ok(Math.abs(end.depth - surfacedDepth(viic, end.waterT)) < 0.02);
+  // A galla il ponte sta sopra l'acqua, anche appesantito.
+  assert.ok(end.depth < stationRadii(viic, 0.5).deck - 0.3, `asse a ${end.depth} m`);
   assert.ok(Math.abs(end.pitch) < (5 * Math.PI) / 180);
 });
 

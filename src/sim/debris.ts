@@ -113,7 +113,8 @@ export function fragmentsOf(boat: Boat, result: SimResult): Fragment[] {
       const tz = ny * Math.sin(a);
       const d: [number, number, number] = [tx * (1 - tilt), ty * (1 - tilt) + ny * tilt, tz * (1 - tilt) + nz * tilt];
       const len = Math.hypot(...d) || 1;
-      const spread = 0.4 + 1.6 * hash(n + 5);
+      // Distribuiti sull'area dello strappo, non ammassati nel suo centro.
+      const spread = 0.3 + 3.2 * sev * Math.sqrt(hash(n + 5));
       out.push({
         chargeId: c.id,
         material,

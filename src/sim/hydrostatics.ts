@@ -1,5 +1,6 @@
 import type { Boat, Family } from "@/data/types";
 import type { FloodRow, SimResult } from "@/sim/model";
+import { stationRadii } from "@/sim/shape";
 
 /**
  * Fase 4: conseguenze idrostatiche dell'acqua imbarcata. Ricostruzione, non verdetto: il
@@ -181,9 +182,15 @@ function emptyTrack(boat: Boat, depth: number, t0: number, already: boolean): Hy
   };
 }
 
-/** Quota dell'asse del Druckkörper a battello emerso: pescaggio meno mezzo diametro. */
-export function surfacedDepth(boat: Boat) {
-  return Math.max(1, boat.draft - boat.phDiameter / 2);
+/**
+ * Quota dell'asse del Druckkörper a battello emerso: pescaggio meno altezza dell'asse sulla
+ * chiglia (quella dello scafo di calcolo). L'acqua ancora a bordo lo affonda di
+ * w / (ρ A), con lo stesso piano d'acqua di 0,7 L B usato per l'assetto (ricostruito).
+ */
+export function surfacedDepth(boat: Boat, waterT = 0) {
+  const keel = stationRadii(boat, 0.5).ry;
+  const tPerM = 0.7 * boat.loa * boat.beam * (RHO_SEA / 1000);
+  return Math.max(0.5, boat.draft - keel) + waterT / tPerM;
 }
 
 /**
@@ -201,7 +208,7 @@ export function hydroTrack(boat: Boat, result: SimResult, depth0: number, t0: nu
   const steps = 800;
   const dt = spanS / steps;
   const out: HydroSample[] = [];
-  const top = surfacedDepth(boat);
+  let top = surfacedDepth(boat);
   let depth = depth0;
   let vz = 0;
   let blown = 0;
@@ -234,6 +241,7 @@ export function hydroTrack(boat: Boat, result: SimResult, depth0: number, t0: nu
     const net = water - blown;
     const pitch = trimEquilibrium(parts, moment, disp + water, bg, boat.phDiameter / 2);
     out.push({ t, waterT: water, blownT: blown, netT: net, momentTm: moment, pitch, depth, vz });
+    top = surfacedDepth(boat, water);
     // Sottopassi: Eulero esplicito stabile solo con passi brevi rispetto al tempo di
     // rilassamento della velocità (qualche secondo).
     const sub = Math.max(1, Math.ceil(dt / 0.1));

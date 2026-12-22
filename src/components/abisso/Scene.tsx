@@ -7,7 +7,10 @@ import { OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Flooding } from "@/render/effects/Flooding";
 import { Debris } from "@/render/effects/Debris";
-import { HullConsequences, OilSlick } from "@/render/effects/Consequences";
+import { visualTime } from "@/render/clock";
+import { swellHeight } from "@/render/water/sea";
+import { HullConsequences } from "@/render/effects/Consequences";
+import { oilSpread } from "@/render/effects/oil";
 import { crushAt, hydroAt } from "@/sim/hydrostatics";
 import { bulkheadLoads, bulkheadsOf } from "@/sim/bulkheads";
 import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -523,6 +526,7 @@ function Hull({
   cut,
   interior,
   skin,
+  afloat,
   timeline,
   report,
   onHit,
@@ -537,6 +541,8 @@ function Hull({
   interior: boolean;
   /** Rivestimento Thrixel al posto del fasciame parametrico (che resta per il clic). */
   skin: boolean;
+  /** Con il mare acceso lo scafo emerso segue le onde lunghe. */
+  afloat: boolean;
   onHit: (x: number, y: number, z: number) => void;
   /** Doppio clic: la camera si avvicina al punto. */
   onFocus: (x: number, y: number, z: number) => void;
@@ -591,6 +597,26 @@ function Hull({
   // Il fasciame parametrico si nasconde solo quando il modello è davvero caricato.
   const showSkin = wantSkin && readyUrl === modelUrl;
   const petalWounds = useMemo(() => (showSkin ? onSkin(wounds, skinObj) : wounds), [showSkin, wounds, skinObj]);
+  const pose = useRef<THREE.Group>(null);
+  // Il modello 3D ha la prua più alta (cavallino) ed è allineato sull'altezza massima: a mezza
+  // nave il suo ponte resta più basso di quello di calcolo, e a galla finirebbe sott'acqua.
+  const sheer = useMemo(() => {
+    if (!showSkin || !skinObj) return 0;
+    skinObj.updateMatrixWorld(true);
+    const inv = pose.current ? pose.current.matrixWorld.clone().invert() : new THREE.Matrix4();
+    const tops: number[] = [];
+    for (const t of [-0.22, -0.16, 0.2, 0.26]) {
+      const from = new THREE.Vector3(t * boat.loa, 12, 0.9);
+      if (pose.current) from.applyMatrix4(pose.current.matrixWorld);
+      SKIN_RAY.set(from, new THREE.Vector3(0, -1, 0));
+      SKIN_RAY.far = 14;
+      const hit = SKIN_RAY.intersectObject(skinObj, true)[0];
+      if (hit) tops.push(hit.point.clone().applyMatrix4(inv).y);
+    }
+    if (!tops.length) return 0;
+    const lowest = Math.min(...tops);
+    return THREE.MathUtils.clamp(stationRadii(boat, 0.5).deck - lowest, 0, 1.2);
+  }, [showSkin, skinObj, boat]);
   const phBreach = useMemo(
     () =>
       applyBreachMask(
@@ -603,7 +629,6 @@ function Hull({
   // Il danno compare quando l'onda di ciascuna carica arriva sul Druckkörper.
   const arrival = useMemo(() => arrivalFn(timeline), [timeline]);
   const shards = useRef<THREE.Group>(null);
-  const pose = useRef<THREE.Group>(null);
   useFrame(() => {
     const tReal = displayToReal(timeline, usePlayer.getState().t);
     applyDamageTime(damage, arrival);
@@ -615,7 +640,16 @@ function Hull({
     // nel riferimento del battello e riapplica la posa.
     const g = pose.current;
     if (g) {
-      g.rotation.z = hydroAt(timeline.hydro, tReal).pitch;
+      const h = hydroAt(timeline.hydro, tReal);
+      // A galla: sussulto e beccheggio dal mare lungo, smorzati (resa).
+      const k = afloat ? 1 - THREE.MathUtils.smoothstep(h.depth, 2.6, 6) : 0;
+      const time = visualTime();
+      const L = damage.uLoa.value * 0.35;
+      const bow = k > 0 ? swellHeight(L, 0, time) : 0;
+      const aft = k > 0 ? swellHeight(-L, 0, time) : 0;
+      g.position.y = k * (0.3 * (bow + aft) + sheer);
+      g.rotation.z = h.pitch + k * 0.6 * Math.atan((bow - aft) / (2 * L));
+      g.rotation.x = k * 0.025 * Math.sin(time * 0.62);
       g.updateMatrixWorld(true);
       damage.uBoat.value.copy(g.matrixWorld);
       damage.uBoatInv.value.copy(g.matrixWorld).invert();
@@ -976,26 +1010,32 @@ function guidedShots(timeline: Timeline, loa: number) {
   const mid = B.clone().multiplyScalar(0.5);
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const close = Math.max(24, Math.abs(B.z) + 20);
+  // Fino alla bolla si resta sott'acqua: nei casi poco profondi la camera non buca la superficie.
+  const lid = Math.max(1.5, timeline.surfaceY - 3.5);
+  const under = (y: number) => Math.min(y, lid);
   const table: Record<string, [Shot, Shot]> = {
     // Dall'alto, con la superficie e le cariche che scendono.
     discesa: [
-      { p: v(L * 0.75, L * 0.5, side * L * 1.15), t: v(0, Math.min(timeline.surfaceY, L * 0.3) * 0.5, 0) },
-      { p: v(L * 0.45, L * 0.2, side * L * 0.85), t: mid.clone() },
+      { p: v(L * 0.75, under(L * 0.5), side * L * 1.15), t: v(0, Math.min(timeline.surfaceY, L * 0.3) * 0.5, 0) },
+      { p: v(L * 0.45, under(L * 0.2), side * L * 0.85), t: mid.clone() },
     ],
     // Vicino, dal lato dello scoppio: il fronte e il danno che compare.
     onda: [
-      { p: v(B.x + L * 0.18, B.y + 5, side * close), t: mid.clone() },
-      { p: v(B.x + L * 0.1, B.y + 3, side * close * 0.85), t: v(B.x * 0.5, 0, 0) },
+      { p: v(B.x + L * 0.18, under(B.y + 5), side * close), t: mid.clone() },
+      { p: v(B.x + L * 0.1, under(B.y + 3), side * close * 0.85), t: v(B.x * 0.5, 0, 0) },
     ],
     // Un passo indietro: la bolla che pulsa e lo scafo che frusta.
     bolla: [
-      { p: v(B.x + L * 0.25, L * 0.1, side * Math.max(close * 1.2, L * 0.55)), t: mid.clone() },
-      { p: v(L * 0.3, L * 0.14, side * L * 0.8), t: v(0, 0, 0) },
+      { p: v(B.x + L * 0.25, under(L * 0.1), side * Math.max(close * 1.2, L * 0.55)), t: mid.clone() },
+      { p: v(L * 0.3, under(L * 0.14), side * L * 0.8), t: v(0, 0, 0) },
     ],
     // Di fianco e lontano: assetto e quota.
     allagamento: [
-      { p: v(L * 0.15, L * 0.12, side * L * 1.35), t: v(0, 0, 0) },
-      { p: v(-L * 0.2, L * 0.2, side * L * 1.5), t: v(0, 0, 0) },
+      { p: v(L * 0.15, under(L * 0.12), side * L * 1.35), t: v(0, 0, 0) },
+      // Se il battello viene a galla si finisce vicino, bassi sull'acqua, di tre quarti.
+      timeline.hydro.tSurface !== null
+        ? { p: v(L * 0.62, 7.5, side * L * 0.72), t: v(L * 0.04, 1.5, 0) }
+        : { p: v(-L * 0.2, L * 0.2, side * L * 1.5), t: v(0, 0, 0) },
     ],
     implosione: [
       { p: v(L * 0.3, L * 0.1, side * L * 1.0), t: v(0, 0, 0) },
@@ -1029,6 +1069,12 @@ function GuidedCamera({ timeline, loa }: { timeline: Timeline; loa: number }) {
       pos.lerp(shots[next.id][0].p, w);
       tgt.lerp(shots[next.id][0].t, w);
     }
+    // Vista stretta: ci si allontana (solo in orizzontale) finché lo scafo ci sta tutto.
+    const wide = THREE.MathUtils.clamp(1.4 / ((camera as THREE.PerspectiveCamera).aspect || 1.4), 1, 1.6);
+    pos.x = tgt.x + (pos.x - tgt.x) * wide;
+    pos.z = tgt.z + (pos.z - tgt.z) * wide;
+    // I pannelli coprono la parte bassa della vista: il soggetto si tiene un po' più in alto.
+    tgt.y -= pos.distanceTo(tgt) * 0.085;
     camera.position.copy(pos);
     const c = controls as unknown as { target: THREE.Vector3; update: () => void } | null;
     if (c) {
@@ -1092,11 +1138,11 @@ function Stage({
   const atlantic = finish === "atlantico";
   const [focus, setFocus] = useState<Focus>(null);
   const timeline = useMemo(() => buildTimeline(input, result), [input, result]);
-  // Quota viva dell'asse (Fase 4): il battello resta al centro, il mare si sposta.
-  const liveDepth = usePlayer((s) => {
-    const d = hydroAt(timeline.hydro, displayToReal(timeline, s.t)).depth;
-    return d < 12 ? Math.round(d * 4) / 4 : Math.round(d / 2) * 2;
-  });
+  // Quota viva dell'asse (Fase 4): il battello resta al centro, il mare si sposta. Si legge
+  // nei fotogrammi, senza ridisegnare React.
+  const liveDepth = useCallback(() => hydroAt(timeline.hydro, displayToReal(timeline, usePlayer.getState().t)).depth, [timeline]);
+  const livePitch = useCallback(() => hydroAt(timeline.hydro, displayToReal(timeline, usePlayer.getState().t)).pitch, [timeline]);
+  const oil = useMemo(() => oilSpread(result, timeline), [result, timeline]);
   const report = useMemo(() => responseReport(boat, input, result), [boat, input, result]);
   // Ogni nuovo colpo (o "Ripeti lo scoppio") riparte dall'inizio.
   useEffect(() => {
@@ -1129,7 +1175,7 @@ function Stage({
   return (
     <>
       {atlantic ? (
-        <Atlantic depth={liveDepth} loa={boat.loa} sea={sea} quality={quality} />
+        <Atlantic depth={liveDepth} loa={boat.loa} beam={boat.beam} sea={sea} quality={quality} oil={oil} pitch={livePitch} halfHeight={mid.ry} />
       ) : (
         <>
           <hemisphereLight args={["#f7f4ee", "#9aa59c", 0.72]} />
@@ -1142,7 +1188,7 @@ function Stage({
       {!follow && <CameraRig cam={cam} loa={boat.loa} focus={focus} />}
       {!follow && <GuidedCamera timeline={timeline} loa={boat.loa} />}
       <CameraShare follow={follow} />
-      <Hull boatId={boat.id} era={input.era} finish={finish} result={result} xray={xray} cut={cut} interior={interior} skin={skin} timeline={timeline} report={report} onHit={onHit} onFocus={(x, y, z) => setFocus((f) => ({ x, y, z, n: (f?.n ?? 0) + 1 }))} />
+      <Hull boatId={boat.id} era={input.era} finish={finish} result={result} xray={xray} cut={cut} interior={interior} skin={skin} afloat={atlantic && sea} timeline={timeline} report={report} onHit={onHit} onFocus={(x, y, z) => setFocus((f) => ({ x, y, z, n: (f?.n ?? 0) + 1 }))} />
       {!follow && <PlayerClock />}
       <Charges timeline={timeline} result={result} weaponId={input.weaponId} spheres={spheres} />
       <Flashes timeline={timeline} />
@@ -1151,7 +1197,6 @@ function Stage({
       <Jets timeline={timeline} report={report} />
       <Debris boat={boat} result={result} timeline={timeline} depth0={input.axisDepth} />
       {atlantic && sea && <SurfaceDome timeline={timeline} report={report} surfaceY={timeline.surfaceY} />}
-      {atlantic && sea && <OilSlick result={result} timeline={timeline} surfaceY={liveDepth} />}
       {sel && (
         <group>
           {[sel.x0, sel.x1].map((x) => (

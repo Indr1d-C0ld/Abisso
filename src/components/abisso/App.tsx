@@ -19,7 +19,7 @@ import { CompareRead } from "@/components/abisso/CompareRead";
 import { EventOverlay } from "@/components/abisso/EventOverlay";
 import { eventIntact } from "@/data/events";
 import { canRecord, exportImage, recordSequence, stopRecording } from "@/render/exporter";
-import { buildTimeline, displayToReal, segmentAt } from "@/sim/timeline";
+import { buildTimeline, displayToReal, segmentAt, segmentRate } from "@/sim/timeline";
 import { usePlayer } from "@/render/player";
 
 const PRESETS: { label: string; patch: Partial<SimInput> }[] = [
@@ -163,7 +163,7 @@ function FloodRead({ flood }: { flood: FloodReport }) {
         </tbody>
       </table>
       <p className="note">
-        {n(flood.tonnes, 0)} t contro {n(flood.ballastT, 0)} t non è un calcolo di assetto: è la scala. Quelle tonnellate sono l’acqua dei doppifondi già imbarcata per stare in quota, non una riserva che tenga un locale aperto. Le pompe di sentina, in metri cubi l’ora, non stanno in questa tabella: una falla da decine di metri cubi l’ora le supera.
+        {n(flood.tonnes, 0)} t contro {n(flood.ballastT, 0)} t è solo la scala: le seconde sono l’acqua dei doppifondi già imbarcata per stare in quota. Assetto, aria soffiata e caduta sono calcolati più sotto, in «Conseguenze». Le pompe di sentina, in metri cubi l’ora, non stanno in questa tabella: una falla da decine di metri cubi l’ora le supera.
       </p>
     </div>
   );
@@ -269,7 +269,7 @@ function BubbleRead({ charges, weq }: { charges: ChargeResult[]; weq: number }) 
           </tr>
           <tr>
             <th>Sotto la chiglia</th>
-            <td>{p.underKeel ? "sì, frustata +0,25" : "no, niente frustata"}</td>
+            <td>{p.underKeel ? "sì, +0,25 sull’aspetto" : "no"}</td>
           </tr>
           <tr>
             <th>Aspetto</th>
@@ -293,7 +293,7 @@ function BubbleRead({ charges, weq }: { charges: ChargeResult[]; weq: number }) 
         </p>
       )}
       <p className="note">
-        Più fondo, la bolla si restringe e il periodo cade più del raggio: la pressione assoluta sta alla 5/6 nel tempo e alla 1/3 nel raggio. Il +0,25 della frustata non dipende da R. Il getto del collasso contro la chiglia non è calcolato. A schermo la sfera fa un respiro solo: il tempo vero è il periodo.
+        Più fondo, la bolla si restringe e il periodo cade più del raggio: la pressione assoluta sta alla 5/6 nel tempo e alla 1/3 nel raggio. Il +0,25 sotto la chiglia è una convenzione del verdetto e non dipende da R. Getto, cicli successivi, risalita e frusta dello scafo sono calcolati più sotto, in «Bolla, scafo e superficie»: si vedono nella ricostruzione, ma non entrano nel verdetto.
       </p>
     </div>
   );
@@ -374,6 +374,8 @@ export function App() {
   // Confronto (Fase 5): un caso conservato affiancato a quello corrente.
   const [compareId, setCompareId] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
+  const [recDone, setRecDone] = useState(0);
+  const [recError, setRecError] = useState(false);
   const guided = usePlayer((s) => s.guided);
   const setGuided = usePlayer((s) => s.setGuided);
   const other = useMemo(() => {
@@ -387,23 +389,31 @@ export function App() {
     }
   }, [cases, compareId]);
 
+  // Rallentamento vero della fase dell'onda, quello della barra del tempo.
+  const waveSlow = useMemo(() => {
+    const seg = computed.ok ? buildTimeline(input, computed.data).segments.find((s) => s.id === "onda") : undefined;
+    return seg ? 1 / segmentRate(seg) : 1;
+  }, [computed, input]);
+
   const boat = boatById(input.boatId);
   const event = eventById(eventId);
   const weapon = weaponById(input.weaponId);
   const allowed = patternsFor(weapon.kind);
 
   // Didascalie dell'esportazione: una per vista, con la fase della barra del tempo.
-  const captions = () => {
-    if (!computed.ok) return [];
-    const t = usePlayer.getState().t;
-    const line = (title: string, inp: SimInput, res: SimResult) => {
-      const tl = buildTimeline(inp, res);
-      const seg = segmentAt(tl, Math.min(t, tl.duration));
-      return `ABISSO · ${title} · ${res.outcomeLabel} · ${seg.label}, ${n(displayToReal(tl, t), 1)} s dal lancio`;
+  const captions = useMemo(() => {
+    if (!computed.ok) return () => [];
+    const view = (title: string, inp: SimInput, res: SimResult) => ({ title, outcome: res.outcomeLabel, tl: buildTimeline(inp, res) });
+    const views = [view(`${boat.name}, ${weapon.short}, ${n(input.axisDepth, 0)} m`, input, computed.data)];
+    if (other) views.push(view(other.title, other.input, other.result));
+    return () => {
+      const t = usePlayer.getState().t;
+      return views.map(({ title, outcome, tl }) => {
+        const seg = segmentAt(tl, Math.min(t, tl.duration));
+        return `ABISSO · ${title} · ${outcome} · ${seg.label}, ${n(displayToReal(tl, t), 1)} s dal lancio`;
+      });
     };
-    const own = line(`${boat.name}, ${weapon.short}, ${n(input.axisDepth, 0)} m`, input, computed.data);
-    return other ? [own, line(other.title, other.input, other.result)] : [own];
-  };
+  }, [boat, weapon, input, computed, other]);
 
   return (
     <div className="app-shell">
@@ -609,14 +619,19 @@ export function App() {
                     onClick={() => {
                       if (recording) return stopRecording();
                       setRecording(true);
-                      void recordSequence(captions).finally(() => setRecording(false));
+                      setRecDone(0);
+                      setRecError(false);
+                      void recordSequence(captions, setRecDone)
+                        .then((ok) => setRecError(!ok))
+                        .finally(() => setRecording(false));
                     }}
                   >
-                    {recording ? "Ferma e salva" : "Registra sequenza"}
+                    {recording ? `Ferma e salva · ${n(recDone * 100, 0)}%` : "Esporta video"}
                   </button>
                 )}
               </div>
-              {recording && <p className="note">Registrazione in corso: la ricostruzione riparte dall'inizio e il video WebM si salva alla fine.</p>}
+              {recording && <p className="note">Esportazione in corso, fotogramma per fotogramma: tieni questa scheda in primo piano. Il video WebM si salva alla fine.</p>}
+              {recError && <p className="note">Il video non è stato creato: questo browser non codifica VP8 o VP9 a questa misura.</p>}
 
               <p className="meta">Casi conservati su questo dispositivo</p>
               <button
@@ -815,7 +830,7 @@ export function App() {
                 {computed.data.outcomeLabel}
               </p>
               <p className="lede">
-                Rottura al traverso {n(computed.data.rSplitBeam, 1)} m · {n(computed.data.rSplitBeam / 0.3048, 0)} ft. Tocca il fasciame per leggere il punto.
+                Rottura al traverso {n(computed.data.rSplitBeam, 1)} m · {n(computed.data.rSplitBeam / 0.3048, 0)} ft. Un clic sul fasciame legge il punto; il doppio clic avvicina la camera.
               </p>
               {probe && (
                 <p className="note">
@@ -891,7 +906,7 @@ export function App() {
                 ) : (
                   <>
                     <p>
-                      Fronte a {n(computed.data.wave.c, 0)} m/s. A schermo è rallentato di circa {n(computed.data.wave.slow, 0)} volte, altrimenti i{" "}
+                      Fronte a {n(computed.data.wave.c, 0)} m/s. A schermo è rallentato di circa {n(waveSlow, 0)} volte, altrimenti i{" "}
                       {n(computed.data.wave.passes[0].travelMs, 1)} ms fino al cilindro non si vedono. Sotto il metro Cole è solo un ordine di grandezza.
                     </p>
                     {computed.data.wave.passes.slice(0, 4).map((p) => (

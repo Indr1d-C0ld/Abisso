@@ -17,6 +17,12 @@ Codice: `src/sim/hydrostatics.ts`, resa in `src/render/effects/Flooding.tsx` e
   coerente con i GM in superficie dei sommergibili USA (BuShips War Damage Report 58:
   1,25–1,63 ft) e con l'esempio didattico USNA (1,5 ft).
 - In superficie: BM_L ≈ I_wp / V con piano d'acqua 0,7 L B (ricostruito).
+- Quota a galla (corretta il 22/12/2026): l'asse sta a pescaggio meno altezza dell'asse sulla
+  chiglia dello scafo di calcolo, più w / (ρ · 0,7 L B) per l'acqua ancora a bordo. Prima si
+  sottraeva il raggio del corpo resistente e il ponte finiva sott'acqua (ricostruito).
+- Mare, cielo, beccheggio a galla e schiuma sono resa: l'unica fisica è la dispersione in
+  acqua profonda, ω² = g k (`src/render/water/sea.ts`). Il modello 3D emerso è alzato di
+  quanto il suo ponte a mezza nave sta sotto quello di calcolo.
 
 ## Aria e zavorre
 

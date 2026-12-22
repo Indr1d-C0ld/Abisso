@@ -48,6 +48,26 @@ export function TimelineBar({ input, result }: { input: SimInput; result: SimRes
   const surfaced = tl.hydro.tSurface !== null && tReal - tl.hydro.t0 >= tl.hydro.tSurface;
   const firstShock = tl.tracks.find((x) => x.tShock !== null)?.tShock ?? null;
   const oilIn = firstShock === null ? null : firstShock + oilRiseS(input.axisDepth) - tReal;
+  // Ogni lettura è una voce a sé: la riga va a capo e non si tronca più.
+  const reads: { k: string; v: string; hot?: boolean }[] = [{ k: seg.label, v: `${clockLabel(seg, tReal, tFirst)}, ${rateLabel(seg)}` }];
+  if (seg.id === "bolla") {
+    if (main) reads.push({ k: "Getto", v: `${JET_LABEL[main.bubble.regime].replace(/^getto /, "")} (γ ${n(main.bubble.gammaHull, 1)})` });
+    if (report.whipAmpM > 0.005)
+      reads.push({ k: "Frusta", v: `scafo ${n(report.hull.hz, 1)} Hz, bolla ${n(report.bubbleHz, 1)} Hz (ampiezza ×${WHIP_VISUAL})` });
+  }
+  if (seg.id === "allagamento") {
+    reads.push({ k: "Quota", v: surfaced ? "in superficie" : `${n(h.depth, 0)} m${vz}`, hot: !surfaced && h.vz > 0.5 });
+    reads.push({ k: "Assetto", v: trim });
+    reads.push({ k: "Acqua", v: `${n(h.waterT, 0)} t` });
+    reads.push({ k: "Aria soffiata", v: `${n(h.blownT, 0)} t` });
+    if (flood !== null) reads.push({ k: worst, v: `${n(flood * 100, 0)}% del volume` });
+    if (result.chlorine) reads.push({ k: "Cloro", v: "nel locale batterie", hot: true });
+    if (result.oilSlick && oilIn !== null) reads.push({ k: "Nafta", v: oilIn > 0 ? `in superficie fra ${n(oilIn / 60, 0)} min` : "in superficie" });
+  }
+  if (seg.id === "implosione") {
+    reads.push({ k: "Quota", v: `${tl.hydro.already ? "oltre" : ""} ${n(tl.hydro.collapseM, 0)} m, collasso del modello`.trim(), hot: true });
+    reads.push({ k: "Compressione", v: `${n(IMPLOSION_S * 1000, 0)} ms, come per lo Scorpion` });
+  }
   return (
     <div className="timeline" role="group" aria-label="Ricostruzione nel tempo">
       <button type="button" className="timeline-play" onClick={toggle} aria-label={playing ? "Pausa" : "Riproduci"}>
@@ -74,23 +94,13 @@ export function TimelineBar({ input, result }: { input: SimInput; result: SimRes
           onChange={(e) => seek(Number(e.target.value))}
           aria-label="Posizione nella ricostruzione"
         />
-        <p className="timeline-read">
-          <strong>{seg.label}</strong> · {clockLabel(seg, tReal, tFirst)} · {rateLabel(seg)}
-          {seg.id === "bolla" && main && ` · ${JET_LABEL[main.bubble.regime]} (γ ${n(main.bubble.gammaHull, 1)})`}
-          {seg.id === "bolla" &&
-            report.whipAmpM > 0.005 &&
-            ` · frusta: scafo ${n(report.hull.hz, 1)} Hz, bolla ${n(report.bubbleHz, 1)} Hz · ampiezza illustrativa ×${WHIP_VISUAL}`}
-          {flood !== null && ` · ${worst}: ${n(flood * 100, 0)}% del volume (aria intrappolata)`}
-          {seg.id === "allagamento" &&
-            ` · acqua ${n(h.waterT, 0)} t, aria soffiata ${n(h.blownT, 0)} t · ${trim} · ${surfaced ? "in superficie" : `quota ${n(h.depth, 0)} m${vz}`}`}
-          {seg.id === "allagamento" && result.chlorine && " · cloro nel locale batterie"}
-          {seg.id === "allagamento" &&
-            result.oilSlick &&
-            oilIn !== null &&
-            (oilIn > 0 ? ` · nafta in superficie fra ${n(oilIn / 60, 0)} min` : " · nafta in superficie")}
-          {seg.id === "implosione" &&
-            ` · ${tl.hydro.already ? "già oltre" : "a"} ${n(tl.hydro.collapseM, 0)} m, quota di collasso del modello · compressione ${n(IMPLOSION_S * 1000, 0)} ms come misurato per lo Scorpion, poi la bolla d'aria`}
-        </p>
+        <ul className="timeline-read" aria-label="Lettura dell'istante">
+          {reads.map((r) => (
+            <li key={r.k} data-hot={r.hot}>
+              {r.k && <span>{r.k}</span>} {r.v}
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );

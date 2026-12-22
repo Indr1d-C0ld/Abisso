@@ -9,7 +9,7 @@ documentato resta sempre separato da ciò che è ipotesi.
 
 **Online: <https://timrouter.dns.army/abisso/>**
 
-![Bolla di gas contro lo scafo di un Tipo VIIC a 70 m](docs/img/bolla.png)
+![Bolla di gas contro lo scafo di U-99 a 80 m](docs/img/bolla.jpg)
 
 > Modello di studio, non strumento operativo. Ogni formula dichiara la sua fonte e il suo
 > stato: *verificata*, *ricostruita* o *non trovata*. Il verdetto è un indice calibrato su
@@ -28,24 +28,30 @@ documentato resta sempre separato da ciò che è ipotesi.
 - **Confronta** due casi affiancati con la stessa camera e la stessa barra del tempo.
 - **Ricostruisce casi storici** (U-99, U-110, U-175, U-202, U-505, U-736) con camera
   guidata e, fase per fase, una riga *Documentato* e una riga *Ipotesi*.
-- **Esporta** immagini PNG e sequenze WebM, tutto nel browser.
+- **Emerge in un mare vero**: onde, cielo coperto, schiuma dove lo scafo taglia l'acqua,
+  chiazza di nafta che smorza le increspature.
+- **Esporta** immagini PNG e video WebM a 30 fotogrammi al secondo, tutto nel browser.
 
 ## Galleria
 
 | | |
 |---|---|
-| ![Resa Atlantico](docs/img/studio-atlantico.png) | ![Soglie di danno](docs/img/soglie.png) |
+| ![Resa Atlantico](docs/img/studio-atlantico.jpg) | ![Soglie di danno](docs/img/soglie.png) |
 | Resa *Atlantico*: acqua, luce e particelle cambiano con la quota. | *Soglie di danno*: rottura, allagamento, falle e scossa attorno alla carica. |
-| ![Allagamento](docs/img/allagamento.png) | ![Implosione](docs/img/implosione.png) |
+| ![Allagamento](docs/img/allagamento.jpg) | ![Implosione](docs/img/implosione.jpg) |
 | Acqua nei locali con il pelo libero orizzontale, battello a 59° di assetto. | Oltre la quota di collasso: sezioni schiacciate fra le campate e nube d'aria. |
+
+**Emersione**: U-202 riemerge di poppa, con la prua ancora appesantita dall'acqua.
+
+![U-202 riemerge di poppa](docs/img/emersione.jpg)
 
 **Confronto affiancato**: lo stesso VIIC colpito a 8 m (affonda) e a 12 m (emerge).
 
-![Confronto di due casi](docs/img/confronto.png)
+![Confronto di due casi](docs/img/confronto.jpg)
 
 **Caso storico**: U-505, 4 giugno 1944, cinque momenti della ricostruzione guidata.
 
-![U-505](docs/img/caso-u505.png)
+![U-505](docs/img/caso-u505.jpg)
 
 **Archivio dei modelli**: cinque famiglie di battelli (IIB, VIIC, IXC, XB, XXI, con le
 varianti del 1944) e nove ordigni (Mark VII, Mark VII Heavy, Mark X, US Mark 6, 7 e 9,
@@ -61,7 +67,7 @@ Serve Node.js 22 o successivo.
 ```bash
 npm install
 npm run dev        # http://localhost:8080
-npm test           # 70 test: calibrazione, catalogo, fisica, casi storici
+npm test           # 71 test: calibrazione, catalogo, fisica, casi storici, video
 npm run build      # controllo dei tipi + sito statico in dist/
 npm run smoke      # screenshot headless (richiede `npm run preview` attivo)
 ```
@@ -115,13 +121,13 @@ Le fonti complete, con pagine e collegamenti, sono in:
 | `src/sim/plate.ts` | Lamiera fra le ordinate, numero di danno, petali |
 | `src/sim/hydrostatics.ts` | Peso, assetto, soffiatura, caduta, emersione, implosione |
 | `src/sim/shape.ts` | Geometria parametrica degli scafi per famiglia |
-| `src/render/` | Shader del danno, acqua, post-processing, effetti, esportazione |
+| `src/render/` | Shader del danno, mare e cielo, post-processing, effetti, esportazione (`webm.ts` scrive il contenitore) |
 | `src/components/abisso/` | Interfaccia: pannelli, scena (React Three Fiber), archivio, metodo |
 | `src/data/` | Battelli, ordigni, eventi storici, batterie, struttura interna |
 | `public/models/` | Modelli 3D in formato GLB, con provenienza in `README.md` |
 | `public/archive/` | Tavole e fotografie d'archivio di dominio pubblico |
 | `tests/` | `node:test` con alias `@/` (vedi `tests/alias.mjs`) |
-| `scripts/` | Smoke test e screenshot headless con Chromium |
+| `scripts/` | Smoke test, fotogrammi dello studio e dei casi storici con Chromium |
 
 ## Tecnologie
 

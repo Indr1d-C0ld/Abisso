@@ -13,7 +13,8 @@ export function Batteries({ report }: { report: BatteryReport }) {
     <div className="batteries">
       <h3 className="meta">Batterie</h3>
       <p>
-        {report.groups}. Di catalogo, a 20 ore: {report.catalog}. Carica in uso, per convenzione: {n(report.left * 100, 0)}%.
+        {report.groups.charAt(0).toUpperCase() + report.groups.slice(1)}. Di catalogo, a 20 ore: {report.catalog}. Capacità rimasta dopo il
+        colpo, per convenzione: {n(report.left * 100, 0)}%.
       </p>
       <span className="bar" aria-hidden>
         <i data-bad={report.chlorine || report.left < 0.5} style={{ width: `${report.left * 100}%` }} />

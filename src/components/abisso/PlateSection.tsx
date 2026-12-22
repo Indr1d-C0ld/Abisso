@@ -53,7 +53,7 @@ export function PlateSection({ frameM, thicknessM, deflectionM, beyond }: { fram
           passo {n(frameM * 1000, 0)} mm
         </text>
         <path d={`M ${pad + 1.5 * frameM * k} ${y0} v ${d}`} className="ps-dim" />
-        <text x={pad + 1.5 * frameM * k + 6} y={y0 + t + d + 14} className="ps-label">
+        <text x={pad + 1.5 * frameM * k} y={y0 + t + d + 14} textAnchor="middle" className="ps-label">
           freccia {n(deflectionM * 1000, 0)} mm
         </text>
         <text x={W - pad} y={H - 20} textAnchor="end" className="ps-label">

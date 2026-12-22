@@ -16,6 +16,8 @@ import {
   type Timeline,
 } from "@/sim/timeline";
 import { usePlayer } from "@/render/player";
+import { SEA_GLSL } from "@/render/water/sea";
+import { hydroAt } from "@/sim/hydrostatics";
 
 /**
  * Effetti della ricostruzione nel tempo. Tutto è guidato dalla linea del tempo
@@ -48,6 +50,8 @@ export function Charges({
   const rings = useRef<(THREE.Group | null)[]>([]);
   useFrame(() => {
     const t = realNow(timeline);
+    // Il punto di scoppio resta nell'acqua: se il battello cambia quota, si allontana.
+    const shift = hydroAt(timeline.hydro, t).depth - timeline.surfaceY;
     timeline.tracks.forEach((tr, i) => {
       const g = refs.current[i];
       if (!g) return;
@@ -57,7 +61,10 @@ export function Charges({
       // Rotolamento lento durante la discesa (resa).
       g.rotation.set(t * 0.35 + i, t * 0.2, t * 0.27 + i * 0.5);
       const ring = rings.current[i];
-      if (ring) ring.visible = s.arrived;
+      if (ring) {
+        ring.visible = s.arrived;
+        ring.position.y = tr.end[1] + shift;
+      }
     });
   });
   const drawn = useMemo(() => {
@@ -347,6 +354,11 @@ export function Jets({ timeline, report }: { timeline: Timeline; report: Respons
   );
 }
 
+/** Raggio disegnato della cupola: oltre, il profilo di Mellor vale meno di un decimo. */
+function domeRadius(depth: number) {
+  return Math.min(160, Math.max(12, depth * 2.8));
+}
+
 /**
  * Cupola di spruzzo in superficie (Mellor 1986, eq. 15): velocità iniziale 2 P_m / (ρ c)
  * sulla verticale, profilo radiale (1 + (r/d)²)^−1,07, poi caduta balistica. Parte quando
@@ -365,44 +377,60 @@ export function SurfaceDome({ timeline, report, surfaceY }: { timeline: Timeline
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
-        uniforms: { uH: { value: 0 }, uD: { value: Math.max(1, depth) } },
+        uniforms: { uH: { value: 0 }, uD: { value: Math.max(1, depth) }, uR: { value: domeRadius(depth) }, uTau: { value: 0 }, uAbove: { value: 0 } },
         vertexShader: /* glsl */ `
+          ${SEA_GLSL}
           uniform float uH;
           uniform float uD;
-          varying float vP;
+          uniform float uTau;
+          uniform float uAbove;
+          varying float vLift;
+          varying vec2 vP;
           void main() {
             float r = length(position.xy);
             float prof = pow(1.0 + (r / uD) * (r / uD), -1.07);
-            vP = prof;
-            vec3 p = vec3(position.xy, uH * prof);
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+            vP = position.xy;
+            // L'acqua proiettata si rompe: getti di altezza diversa attorno al profilo medio.
+            float jet = mix(1.0, 0.55 + 0.9 * seaFbm(position.xy * 0.55), uAbove);
+            vLift = uH * prof;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy, vLift * jet * uAbove, 1.0);
           }`,
         fragmentShader: /* glsl */ `
-          uniform float uH;
-          varying float vP;
+          ${SEA_GLSL}
+          uniform float uR;
+          uniform float uTau;
+          uniform float uAbove;
+          varying float vLift;
+          varying vec2 vP;
           void main() {
-            // Acqua sbiancata solo dove il sollevamento locale supera ~0,8 m (centro della cupola);
-            // opacità contenuta: la vista resta di studio.
-            float lift = uH * vP;
-            float foam = smoothstep(0.8, 2.0, lift);
-            gl_FragColor = vec4(vec3(0.9, 0.95, 0.95), foam * 0.4);
+            // Spruzzo, non un disco: grana che si dirada verso il bordo e col passare del tempo.
+            float r = length(vP) / uR;
+            float grain = seaFbm(vP * 1.1 + vec2(0.0, uTau * 1.5)) * 0.65 + seaFbm(vP * 4.0) * 0.35;
+            float cover = smoothstep(0.6, 3.0, vLift) * (1.0 - smoothstep(0.35, 0.95, r));
+            float a = smoothstep(0.62 - 0.42 * cover, 0.80 - 0.32 * cover, grain) * cover;
+            if (a < 0.01) discard;
+            // Da sotto se ne vede solo la schiuma, attraverso la superficie.
+            vec3 col = mix(vec3(0.42, 0.52, 0.56), vec3(0.78, 0.84, 0.86), grain);
+            gl_FragColor = vec4(mix(vec3(0.45, 0.72, 0.75), col, uAbove), a * mix(0.34, 0.62, uAbove));
           }`,
       }),
     [depth],
   );
   const ref = useRef<THREE.Mesh>(null);
-  useFrame(() => {
+  useFrame(({ camera }) => {
     if (!s || !track || !ref.current) return;
     const tau = realNow(timeline) - (track.tEnd + depth / SOUND_MPS);
     const h = tau > 0 ? Math.max(0, s.domeMps * tau - 4.905 * tau * tau) : 0;
     material.uniforms.uH.value = h;
+    material.uniforms.uTau.value = tau;
+    material.uniforms.uAbove.value = camera.position.y > surfaceY ? 1 : 0;
     ref.current.visible = h > 0.01;
   });
   if (!s || !s.visible || !track) return null;
-  const R = Math.min(160, Math.max(10, depth * 2));
+  const R = domeRadius(depth);
   return (
     <mesh ref={ref} position={[track.end[0], surfaceY + 0.05, track.end[2]]} rotation={[-Math.PI / 2, 0, 0]} material={material} visible={false}>
-      <circleGeometry args={[R, 96]} />
+      <ringGeometry args={[0.01, R, 128, 48]} />
     </mesh>
   );
 }

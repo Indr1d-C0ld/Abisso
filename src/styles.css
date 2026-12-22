@@ -211,6 +211,8 @@
 }
 
 .field strong {
+  /* Le unità restano come si scrivono: «14 m», non «14 M». */
+  text-transform: none;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
@@ -425,13 +427,21 @@ input[type="range"] {
   accent-color: var(--color-brass);
 }
 .timeline-read {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.9rem;
   margin: 0;
-  font-size: 0.75rem;
+  padding: 0;
+  list-style: none;
+  min-height: 2.5em;
+  font-size: 0.78rem;
+  line-height: 1.25;
   color: var(--color-fg);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
 }
+.timeline-read span { color: var(--color-muted); }
+.timeline-read li:first-child span { color: var(--color-brass); font-weight: 600; }
+.timeline-read li[data-hot="true"] { color: #e58a63; }
 
 .hud {
   position: absolute;
@@ -846,3 +856,5 @@ table.compare tr[data-diff="true"] td { background: rgba(181, 82, 58, 0.14); }
 .event-overlay b { text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.06em; margin-right: 0.4rem; }
 .event-overlay p[data-kind="doc"] b { color: #8fb0a0; }
 .event-overlay p[data-kind="hyp"] b { color: #c6a15a; }
+
+.case button small { display: block; color: var(--color-muted); }

@@ -4,7 +4,7 @@ import * as THREE from "three";
 import type { Wound } from "@/render/hullMaterial";
 import type { SimResult } from "@/sim/model";
 import { displayToReal, type Timeline } from "@/sim/timeline";
-import { hydroAt, implosionPhase, oilRiseS, IMPLOSION_BUBBLE_S, IMPLOSION_S } from "@/sim/hydrostatics";
+import { hydroAt, implosionPhase, IMPLOSION_BUBBLE_S, IMPLOSION_S } from "@/sim/hydrostatics";
 import { usePlayer } from "@/render/player";
 
 let dot: THREE.Texture | null = null;
@@ -176,65 +176,5 @@ export function HullConsequences({
       <Stream sources={oil} count={220} color="#1a1410" size={0.42} rise={0.6} life={4} spread={0.6} opacity={0.85} intensity={oilK} pitch={pitch} />
       <Stream sources={burst} count={700} color="#e6f2f2" size={0.9} rise={5} life={1.6} spread={2.4} opacity={0.9} intensity={burstK} pitch={pitch} />
     </group>
-  );
-}
-
-/**
- * Chiazza di nafta sulla superficie (nel mondo, fuori dal gruppo del battello): compare
- * quando le gocce hanno avuto il tempo di risalire dalla quota dello scafo.
- */
-export function OilSlick({ result, timeline, surfaceY }: { result: SimResult; timeline: Timeline; surfaceY: number }) {
-  const ref = useRef<THREE.Mesh>(null);
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        uniforms: { uGrow: { value: 0 }, uTime: { value: 0 } },
-        vertexShader: /* glsl */ `
-          varying vec2 vUv;
-          void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: /* glsl */ `
-          varying vec2 vUv;
-          uniform float uGrow;
-          uniform float uTime;
-          float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-          float n(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f*f*(3.0-2.0*f);
-            return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
-          void main() {
-            vec2 p = (vUv - 0.5) * 2.0;
-            p.x *= 0.6;
-            float r = length(p) + (n(p * 3.0 + uTime * 0.02) - 0.5) * 0.35;
-            float edge = 1.0 - smoothstep(uGrow * 0.75, uGrow, r);
-            if (edge <= 0.01) discard;
-            // Iridescenza del velo sottile sul bordo, nero al centro.
-            float film = n(p * 9.0) * 0.6 + r * 2.0;
-            vec3 rainbow = 0.5 + 0.5 * cos(6.2831 * (film + vec3(0.0, 0.33, 0.67)));
-            vec3 col = mix(vec3(0.03, 0.025, 0.02), rainbow * 0.35, smoothstep(0.2, 0.9, r / max(0.01, uGrow)));
-            gl_FragColor = vec4(col, 0.78 * edge);
-          }`,
-      }),
-    [],
-  );
-  useEffect(() => () => material.dispose(), [material]);
-  const rise = oilRiseS(timeline.surfaceY);
-  useFrame(({ clock }) => {
-    const m = ref.current;
-    if (!m) return;
-    const first = timeline.tracks.find((t) => t.tShock !== null)?.tShock ?? null;
-    const t = displayToReal(timeline, usePlayer.getState().t);
-    const since = first === null ? -1 : t - first - rise;
-    m.visible = result.oilSlick && since > 0;
-    if (!m.visible) return;
-    material.uniforms.uGrow.value = Math.min(1, 0.25 + since / 600);
-    material.uniforms.uTime.value = clock.elapsedTime;
-    m.position.y = surfaceY + 0.08;
-  });
-  return (
-    <mesh ref={ref} rotation={[-Math.PI / 2, 0, 0]} material={material} visible={false} renderOrder={4}>
-      {/* Rapporti ASW: chiazze da 200 × 100 m fino a oltre un chilometro. */}
-      <planeGeometry args={[200, 110]} />
-    </mesh>
   );
 }
