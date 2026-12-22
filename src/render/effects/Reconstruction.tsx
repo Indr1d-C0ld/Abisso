@@ -12,6 +12,9 @@ import {
   displayToReal,
   type Timeline,
 } from "@/sim/timeline";
+import { visualTime } from "@/render/clock";
+import { jetGeometry, jetMaterial } from "@/render/effects/jet";
+import { useLook } from "@/render/look";
 import { usePlayer } from "@/render/player";
 import { SEA_GLSL } from "@/render/water/sea";
 import { hydroAt } from "@/sim/hydrostatics";
@@ -203,7 +206,7 @@ export function ShockFronts({
       {live.map((tr, i) => (
         <mesh key={tr.id} ref={(m) => void (refs.current[i] = m)} position={tr.end} visible={false}>
           <sphereGeometry args={[1, subtle ? 128 : 28, subtle ? 96 : 18]} />
-{subtle ? (
+          {subtle ? (
             <primitive object={rim} attach="material" />
           ) : (
             <meshBasicMaterial color="#c6a15a" wireframe transparent depthWrite={false} />
@@ -239,7 +242,12 @@ export function Jets({ timeline, report }: { timeline: Timeline; report: Respons
         }),
     [timeline, report],
   );
-  const refs = useRef<(THREE.Group | null)[]>([]);
+  const look = useLook();
+  const refs = useRef<(THREE.Mesh | null)[]>([]);
+  const geo = useMemo(() => jetGeometry(), []);
+  const mats = useMemo(() => items.map((_, i) => jetMaterial(look, 5.1 * i + 2.3)), [items, look]);
+  useEffect(() => () => geo.dispose(), [geo]);
+  useEffect(() => () => mats.forEach((m) => m.dispose()), [mats]);
   useFrame(() => {
     const t = realNow(timeline);
     items.forEach(({ r, tr, dir, toHull }, i) => {
@@ -255,21 +263,18 @@ export function Jets({ timeline, report }: { timeline: Timeline; report: Respons
       const len = Math.max(0.2, full * Math.min(1, k));
       g.position.copy(origin);
       g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-      g.scale.set(1, len, 1);
-      const mesh = g.children[0] as THREE.Mesh;
-      (mesh.material as THREE.MeshBasicMaterial).opacity = 0.75 * Math.max(0, 1 - Math.max(0, k - 1) / 0.6);
+      const wide = Math.max(0.16, tr.bubbleR * 0.2);
+      g.scale.set(wide, len, wide);
+      const u = mats[i].uniforms;
+      u.uLen.value = len / wide;
+      u.uT.value = visualTime();
+      u.uAlpha.value = Math.min(1, k * 5) * Math.max(0, 1 - Math.max(0, k - 1) / 0.6);
     });
   });
   return (
     <group>
-      {items.map(({ r, tr }, i) => (
-        <group key={r.id} ref={(g) => void (refs.current[i] = g)} visible={false}>
-          {/* Cono lungo 1 sull'asse +Y, base nell'origine: la scala Y è la lunghezza. */}
-          <mesh position={[0, 0.5, 0]}>
-            <coneGeometry args={[Math.max(0.12, tr.bubbleR * 0.12), 1, 16, 1, true]} />
-            <meshBasicMaterial color={new THREE.Color(2.2, 2.4, 2.4)} transparent depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
-          </mesh>
-        </group>
+      {items.map(({ r }, i) => (
+        <mesh key={r.id} ref={(m) => void (refs.current[i] = m)} geometry={geo} material={mats[i]} visible={false} renderOrder={8} />
       ))}
     </group>
   );

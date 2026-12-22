@@ -166,7 +166,8 @@ battello; i modelli 3D danno solo forma e materiali di base.
   ambiente che cambia con la quota.
 - **Danno**: rilievo delle ammaccature dallo stesso profilo del calcolo; il contorno dello squarcio è
   una sola funzione, condivisa fra shader e geometria dei petali (un test le confronta).
-- **Scoppio**: lampo con luce propria, bolla con riflessione totale e schiuma, distorsione del fronte.
+- **Scoppio**: lampo con luce propria, bolla con riflessione totale e schiuma, getto d'acqua al primo collasso,
+  distorsione del fronte.
 
 Che cosa è calcolato e che cosa è resa è scritto nei sorgenti. Se la scena va a scatti: *Vista* →
 *Qualità alta* spenta toglie ombre, caustiche e grana fine.

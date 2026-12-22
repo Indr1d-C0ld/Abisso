@@ -25,6 +25,11 @@ const S = {
   lampo: [6.06, [16, 3, 34, 0, 0, 4], {}],
   onda: [6.9, [16, 3, 34, 0, 0, 4], {}],
   bolla: [14, [16, 3, 34, 0, 0, 4], {}],
+  // Il getto dura un attimo attorno al primo collasso: gli istanti vengono dalla linea del tempo.
+  getto: [13.12, [14, 2, 22, 0, 2, 5], {}],
+  "getto-pieno": [13.23, [14, 2, 22, 0, 2, 5], {}],
+  "getto-scafo": [14.6, [12, -5, 19, 0, -2, 2], { burstDepth: 38, missZ: 4 }],
+  "getto-controllo": [13.2, [14, 2, 22, 0, 2, 5], {}, { finish: "controllo" }],
   collasso: [16.7, [16, 3, 34, 0, 0, 4], {}],
   emerso: [27.9, [30, 5.5, 20, 6, 2, 0], { missZ: 14 }],
 };
