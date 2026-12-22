@@ -1,6 +1,8 @@
 import { useGLTF } from "@react-three/drei";
 import { useMemo } from "react";
 import * as THREE from "three";
+import { useLook } from "@/render/look";
+import { weathered } from "@/render/weathered";
 import { CHARGE_MODELS, type ChargeModelId } from "@/components/abisso/chargeModels";
 
 /** Inclinazione stabile per carica: le cariche rotolano e cadono, non arrivano allineate. */
@@ -26,13 +28,14 @@ export function ChargeModel({
 }) {
   const def = CHARGE_MODELS[model];
   const { scene } = useGLTF(def.url);
+  const look = useLook();
   // Un clone per carica, centrato sul proprio volume: il punto di scoppio è il baricentro.
   const clone = useMemo(() => {
-    const c = scene.clone(true);
+    const c = weathered(scene, look);
     const center = new THREE.Box3().setFromObject(c).getCenter(new THREE.Vector3());
     c.position.sub(center);
     return c;
-  }, [scene]);
+  }, [scene, look]);
   return (
     <group position={position} rotation={tumble(chargeId, def.nose)}>
       <primitive object={clone} />

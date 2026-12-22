@@ -186,6 +186,12 @@ si montano), comandi divisi fra colpo (a sinistra) e vista (sulla scena), scherm
 pannelli nascondibili, tastiera, apertura in Atlantico con la regia. `App.tsx` diviso in
 `Controls`, `Viewport`, `Report`; la sorte del battello si calcola in un posto solo (`fate.ts`).
 
+Resa, stesso giorno: ambiente riflesso (`environment.tsx`), acqua e caustiche nei materiali (`look.ts`),
+lamiere, ruggine e bagnato (`plating.ts`), danno rifatto in `hullMaterial.ts`, squarci con petali,
+ordinate e fondo buio (`Wreckage.tsx`, `skinSurface.ts`), scoppio (`Burst.tsx`, `ShockLens.tsx`),
+rumore precalcolato in una texture 3D (`noiseVolume.ts`). Il nerofumo su tutto lo scafo era
+sbagliato: sott'acqua salta la vernice, vicino allo scoppio.
+
 ## 5. Ordine proposto
 
 **Fase 0 e Fase 1 insieme** (sono la priorità dichiarata: resa dei battelli e danno

@@ -1,7 +1,7 @@
 // Il danno disegnato nello shader deve coincidere con quello calcolato dal modello.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chargeTerms, GLSL_EFFECT_FROM_U } from "@/render/hullMaterial";
+import { chargeTerms, GLSL_EFFECT_FROM_U, GLSL_HOLE_EDGE, holeEdge } from "@/render/hullMaterial";
 import { effectFromU, evaluate, severityAtPoint } from "@/sim/model";
 import { DEFAULT_INPUT } from "@/state/store";
 
@@ -42,4 +42,17 @@ test("costanti GLSL della frusta = quelle della forma modale in response.ts", as
   const expected = (Math.cosh(BETA_L) - Math.cos(BETA_L)) / (Math.sinh(BETA_L) - Math.sin(BETA_L));
   assert.ok(Math.abs(beta - BETA_L) < 1e-8, `beta ${beta}`);
   assert.ok(Math.abs(sigma - expected) < 1e-8, `sigma ${sigma} vs ${expected}`);
+});
+
+test("contorno dello squarcio: shader e petali usano la stessa curva", () => {
+  // Il corpo GLSL si traduce in JavaScript e si confronta con la copia TypeScript.
+  const body = GLSL_HOLE_EDGE.replace(/float holeEdge\([^)]*\) \{/, "").replace(/\}\s*$/, "").replace(/float /g, "const ").replace(/\b(pow|cos|sin)\(/g, "Math.$1(");
+  const glsl = new Function("th", "petals", "phase", body) as (th: number, petals: number, phase: number) => number;
+  for (const petals of [0, 4, 5, 6])
+    for (const phase of [0, 1.7, 5.1])
+      for (let th = -3.1; th < 3.1; th += 0.37) {
+        const v = holeEdge(th, petals, phase);
+        assert.ok(Math.abs(v - glsl(th, petals, phase)) < 1e-9);
+        assert.ok(v > 0.75 && v < 1.3, `raggio ${v}`);
+      }
 });

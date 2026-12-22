@@ -3,10 +3,12 @@ import type { SimInput } from "@/data/types";
 import type { ChargeResult, HullProbe, Level, SimResult } from "@/sim/model";
 import { severityAtPoint } from "@/sim/model";
 import { outerPoint, stationRadii, towerBox } from "@/sim/shape";
-import { OrbitControls } from "@react-three/drei";
+import { OrbitControls, useProgress } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Flooding } from "@/render/effects/Flooding";
 import { Debris } from "@/render/effects/Debris";
+import { Environment } from "@/render/environment";
+import { createLook, LookContext, useLook } from "@/render/look";
 import { visualTime } from "@/render/clock";
 import { swellHeight } from "@/render/water/sea";
 import { HullConsequences } from "@/render/effects/Consequences";
@@ -18,9 +20,11 @@ import * as THREE from "three";
 import { BoatModel } from "@/components/abisso/BoatModel";
 import { boatModelFor } from "@/components/abisso/boatModels";
 import { applyBreachMask, applyDamageTime, createDamageUniforms, updateDamageUniforms } from "@/render/hullMaterial";
-import { Bubbles, Charges, Flashes, Jets, ShockFronts, SurfaceDome } from "@/render/effects/Reconstruction";
+import { Charges, Jets, ShockFronts, SurfaceDome } from "@/render/effects/Reconstruction";
+import { BubbleCloud, ChargeTrails, Flash, GasBubbles } from "@/render/effects/Burst";
 import { whipAt } from "@/render/effects/whip";
-import { Petals } from "@/render/effects/Petals";
+import { Wreckage } from "@/render/effects/Wreckage";
+import { skinProbe, type SkinProbe } from "@/render/skinSurface";
 import { FRAME_SPACING, petalCount, plateResponse } from "@/sim/plate";
 import { responseReport, type ResponseReport } from "@/sim/response";
 import { arrivalFn } from "@/render/effects/arrival";
@@ -331,6 +335,13 @@ function pose(cam: string, loa: number): [number, number, number] {
   return table[cam] ?? table.quarter;
 }
 
+/** `?occhio=x,y,z,tx,ty,tz` mette la camera in un punto preciso (scatti di verifica). */
+const EYE = (() => {
+  const v = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("occhio");
+  const n = v?.split(",").map(Number) ?? [];
+  return n.length === 6 && n.every(Number.isFinite) ? n : null;
+})();
+
 type Focus = { x: number; y: number; z: number; n: number } | null;
 
 /**
@@ -360,8 +371,8 @@ function CameraRig({ cam, loa, focus }: { cam: string; loa: number; focus: Focus
       camera.far = 900;
       camera.updateProjectionMatrix();
     }
-    const toP = new THREE.Vector3(p[0], p[1], p[2]);
-    const toT = new THREE.Vector3(0, 0.4, 0);
+    const toP = EYE ? new THREE.Vector3(EYE[0], EYE[1], EYE[2]) : new THREE.Vector3(p[0], p[1], p[2]);
+    const toT = EYE ? new THREE.Vector3(EYE[3], EYE[4], EYE[5]) : new THREE.Vector3(0, 0.4, 0);
     if (first.current) {
       // Primo fotogramma: niente animazione dal punto di partenza del Canvas.
       first.current = false;
@@ -600,34 +611,31 @@ function Hull({
   const wantSkin = skin && !ghost;
   // Il fasciame parametrico si nasconde solo quando il modello è davvero caricato.
   const showSkin = wantSkin && readyUrl === modelUrl;
-  const petalWounds = useMemo(() => (showSkin ? onSkin(wounds, skinObj) : wounds), [showSkin, wounds, skinObj]);
   const pose = useRef<THREE.Group>(null);
+  const look = useLook();
+  const probeSkin = useMemo(() => {
+    if (!showSkin || !skinObj) return null;
+    const inv = pose.current ? pose.current.matrixWorld.clone().invert() : new THREE.Matrix4();
+    return skinProbe(skinObj, inv);
+  }, [showSkin, skinObj]);
+  const petalWounds = useMemo(() => onSkin(wounds, probeSkin), [wounds, probeSkin]);
   // Il modello 3D ha la prua più alta (cavallino) ed è allineato sull'altezza massima: a mezza
   // nave il suo ponte resta più basso di quello di calcolo, e a galla finirebbe sott'acqua.
   const sheer = useMemo(() => {
-    if (!showSkin || !skinObj) return 0;
-    skinObj.updateMatrixWorld(true);
-    const inv = pose.current ? pose.current.matrixWorld.clone().invert() : new THREE.Matrix4();
-    const tops: number[] = [];
-    for (const t of [-0.22, -0.16, 0.2, 0.26]) {
-      const from = new THREE.Vector3(t * boat.loa, 12, 0.9);
-      if (pose.current) from.applyMatrix4(pose.current.matrixWorld);
-      SKIN_RAY.set(from, new THREE.Vector3(0, -1, 0));
-      SKIN_RAY.far = 14;
-      const hit = SKIN_RAY.intersectObject(skinObj, true)[0];
-      if (hit) tops.push(hit.point.clone().applyMatrix4(inv).y);
-    }
+    if (!probeSkin) return 0;
+    const down = new THREE.Vector3(0, -1, 0);
+    const tops = [-0.22, -0.16, 0.2, 0.26].flatMap((t) => probeSkin(new THREE.Vector3(t * boat.loa, 12, 0.9), down, 14)?.y ?? []);
     if (!tops.length) return 0;
-    const lowest = Math.min(...tops);
-    return THREE.MathUtils.clamp(stationRadii(boat, 0.5).deck - lowest, 0, 1.2);
-  }, [showSkin, skinObj, boat]);
+    return THREE.MathUtils.clamp(stationRadii(boat, 0.5).deck - Math.min(...tops), 0, 1.2);
+  }, [probeSkin, boat]);
   const phBreach = useMemo(
     () =>
       applyBreachMask(
         new THREE.MeshStandardMaterial({ color: "#c5ccc6", vertexColors: true, metalness: 0.4, roughness: 0.5, side: THREE.DoubleSide }),
         damage,
+        look,
       ),
-    [damage],
+    [damage, look],
   );
   useEffect(() => () => phBreach.dispose(), [phBreach]);
   // Il danno compare quando l'onda di ciascuna carica arriva sul Druckkörper.
@@ -708,11 +716,11 @@ function Hull({
       {open && showSkin && !cut && <mesh geometry={ph} dispose={null} material={phBreach} />}
       {wantSkin && (
         <Suspense fallback={null}>
-          <BoatModel boatId={boat.id} era={era} damage={damage} planes={planes} onReady={onReady} />
+          <BoatModel boatId={boat.id} era={era} damage={damage} look={look} planes={planes} onReady={onReady} />
         </Suspense>
       )}
       <group ref={shards}>
-        <Petals wounds={petalWounds} planes={planes} atlantic={finish === "atlantico"} />
+        <Wreckage wounds={wounds} planes={planes} probe={probeSkin} frame={FRAME_SPACING[boat.family].m} />
       </group>
       {interior && <InteriorFit boatId={boat.id} result={result} planes={planes} timeline={timeline} />}
       {(ghost || cut) && <Flooding boat={boat} result={result} timeline={timeline} track={timeline.hydro} planes={planes} />}
@@ -966,18 +974,14 @@ function Pennant({ boat }: { boat: ReturnType<typeof boatById> }) {
  * più basso o più stretto. Per ancorare i petali alla lamiera vera si cerca il punto del
  * rivestimento lungo la direzione verso l'interno (raggio da 4 m fuori).
  */
-const SKIN_RAY = new THREE.Raycaster();
-function onSkin(wounds: Wound[], skin: THREE.Object3D | null): Wound[] {
-  if (!skin) return wounds;
-  skin.updateMatrixWorld(true);
+/** Porta l'ancora delle ferite aperte sulla superficie del modello 3D. */
+function onSkin(wounds: Wound[], probe: SkinProbe | null): Wound[] {
+  if (!probe) return wounds;
   return wounds.map((w) => {
     if (w.hole <= 0) return w;
     const dir = new THREE.Vector3(0, w.iny, w.inz).normalize();
-    const origin = new THREE.Vector3(w.x, w.y, w.z).addScaledVector(dir, -4);
-    SKIN_RAY.set(origin, dir);
-    SKIN_RAY.far = 9;
-    const hit = SKIN_RAY.intersectObject(skin, true)[0];
-    return hit ? { ...w, x: hit.point.x, y: hit.point.y, z: hit.point.z } : w;
+    const hit = probe(new THREE.Vector3(w.x, w.y, w.z).addScaledVector(dir, -4), dir, 9);
+    return hit ? { ...w, x: hit.x, y: hit.y, z: hit.z } : w;
   });
 }
 
@@ -1022,6 +1026,15 @@ function guidedShots(timeline: Timeline, loa: number) {
   // Fino alla bolla si resta sott'acqua: nei casi poco profondi la camera non buca la superficie.
   const lid = Math.max(1.5, timeline.surfaceY - 3.5);
   const under = (y: number) => Math.min(y, lid);
+  // Il punto dello scafo più vicino allo scoppio, se abbastanza vicino da averlo segnato.
+  const rad = Math.hypot(B.y, B.z);
+  const close3: Shot | null =
+    near && near.yield === "full" && near.slantPh < 14 && Math.abs(B.x) < L * 0.42
+      ? {
+          p: v(B.x + 5.5, under((B.y / rad) * 3 + 3.2), (B.z / rad) * 3 + side * 14),
+          t: v(B.x, (B.y / rad) * 2.4, (B.z / rad) * 2.4),
+        }
+      : null;
   const table: Record<string, [Shot, Shot]> = {
     // Dall'alto, con la superficie e le cariche che scendono.
     discesa: [
@@ -1040,7 +1053,8 @@ function guidedShots(timeline: Timeline, loa: number) {
     ],
     // Di fianco e lontano: assetto e quota.
     allagamento: [
-      { p: v(L * 0.15, under(L * 0.12), side * L * 1.35), t: v(0, 0, 0) },
+      // Prima lo squarcio, da vicino; poi si allarga su assetto e quota.
+      close3 ?? { p: v(L * 0.15, under(L * 0.12), side * L * 1.35), t: v(0, 0, 0) },
       // Se il battello viene a galla si finisce vicino, bassi sull'acqua, di tre quarti.
       timeline.hydro.tSurface !== null
         ? { p: v(L * 0.62, 7.5, side * L * 0.72), t: v(L * 0.04, 1.5, 0) }
@@ -1143,8 +1157,13 @@ function Stage({
 }) {
   const boat = boatById(input.boatId);
   const mid = stationRadii(boat, 0.5);
-  const { scene, gl } = useThree();
+  const { scene, gl, camera } = useThree();
   const atlantic = finish === "atlantico";
+  const look = useMemo(() => createLook(), []);
+  useLayoutEffect(() => {
+    look.uWet.value = look.uGrit.value = atlantic ? 1 : 0;
+    if (!atlantic) look.uAbove.value = 0;
+  }, [look, atlantic]);
   const [focus, setFocus] = useState<Focus>(null);
   const timeline = useMemo(() => buildTimeline(input, result), [input, result]);
   // Quota viva dell'asse (Fase 4): il battello resta al centro, il mare si sposta. Si legge
@@ -1166,6 +1185,14 @@ function Stage({
     if (!prev || prev.shot !== shot) player.restart(duration);
     else player.retime(samePhase(prev.timeline, timeline, player.t), duration);
   }, [timeline, shot, follow, minDuration]);
+  // Shader pronti prima che servano: bolla, lampo e nafta sono nascosti all'inizio, e compilarli
+  // al primo scoppio bloccava la scena per secondi. In sottofondo, a modello caricato.
+  const loading = useProgress((s) => s.active);
+  useEffect(() => {
+    if (loading) return;
+    const id = window.setTimeout(() => void gl.compileAsync(scene, camera).catch(() => {}), 60);
+    return () => window.clearTimeout(id);
+  }, [gl, scene, camera, loading, timeline, atlantic, quality]);
   const hit = useMemo(() => {
     const live = result.charges.filter((c) => c.yield === "full").sort((a, b) => a.slantPh - b.slantPh)[0];
     return live ? ([...contactOnPh(boat.id, live.x, live.y, live.z)] as [number, number, number]) : null;
@@ -1191,18 +1218,19 @@ function Stage({
     return Math.max(s.rx, s.ry) * 1.02;
   };
   return (
-    <>
+    <LookContext.Provider value={look}>
+      <Environment mode={finish} look={look} depth={liveDepth} />
       {atlantic ? (
         <Atlantic depth={liveDepth} loa={boat.loa} beam={boat.beam} sea={sea} quality={quality} oil={oil} pitch={livePitch} halfHeight={mid.ry} />
       ) : (
         <>
-          <hemisphereLight args={["#f7f4ee", "#9aa59c", 0.72]} />
+          <hemisphereLight args={["#f7f4ee", "#9aa59c", 0.3]} />
           <directionalLight position={[40, 70, 30]} intensity={1.45} />
           <directionalLight position={[-28, 22, -24]} intensity={0.45} color="#f3ead8" />
           <directionalLight position={[0, -18, 20]} intensity={0.28} color="#d7c7a4" />
         </>
       )}
-      <PostFX mode={finish} quality={quality} />
+      <PostFX mode={finish} quality={quality} timeline={timeline} />
       {!follow && <CameraRig cam={cam} loa={boat.loa} focus={focus} />}
       {!follow && <GuidedCamera timeline={timeline} loa={boat.loa} />}
       <CameraShare follow={follow} />
@@ -1227,9 +1255,11 @@ function Stage({
       </Hull>
       {!follow && <PlayerClock />}
       <Charges timeline={timeline} result={result} weaponId={input.weaponId} spheres={spheres} />
-      <Flashes timeline={timeline} />
+      <Flash timeline={timeline} />
+      {atlantic && <ChargeTrails timeline={timeline} />}
       <ShockFronts timeline={timeline} result={result} subtle={atlantic} hit={hit} />
-      <Bubbles timeline={timeline} subtle={atlantic} />
+      <GasBubbles timeline={timeline} />
+      <BubbleCloud timeline={timeline} />
       <Jets timeline={timeline} report={report} />
       <Debris boat={boat} result={result} timeline={timeline} depth0={input.axisDepth} />
       {atlantic && sea && <SurfaceDome timeline={timeline} report={report} surfaceY={timeline.surfaceY} />}
@@ -1248,11 +1278,11 @@ function Stage({
         enableDamping
         dampingFactor={0.12}
         enablePan
-        minDistance={2.5}
+        minDistance={EYE ? 0.3 : 2.5}
         maxDistance={Math.max(120, boat.loa * 3.4)}
         maxPolarAngle={Math.PI * 0.92}
       />}
-    </>
+    </LookContext.Provider>
   );
 }
 
@@ -1324,6 +1354,7 @@ export function Scene({
         camera={{ position: [52, 23, 72], fov: 46, near: 0.2, far: 900 }}
         dpr={quality === "alta" ? [1, 2] : [1, 1.25]}
         frameloop={active ? "always" : "never"}
+        shadows={quality === "alta" ? { type: THREE.PCFShadowMap } : false}
         gl={{ antialias: false, localClippingEnabled: true, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: true }}
         onCreated={({ camera }) => camera.lookAt(0, 0.4, 0)}
         onPointerMissed={() => onMiss()}

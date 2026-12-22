@@ -1,18 +1,15 @@
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { ChargeModel } from "@/components/abisso/ChargeModel";
 import { chargeModelFor } from "@/components/abisso/chargeModels";
 import { coleMPa, LEVEL_THRESHOLDS, n, SOUND_MPS, uOfEffect, type SimResult } from "@/sim/model";
 import type { ResponseReport } from "@/sim/response";
 import {
-  bubbleRadius,
   bubbleRise,
   chargeState,
   displayToReal,
-  realToDisplay,
-  type ChargeTrack,
   type Timeline,
 } from "@/sim/timeline";
 import { usePlayer } from "@/render/player";
@@ -26,7 +23,6 @@ import { hydroAt } from "@/sim/hydrostatics";
  */
 
 const YIELD_COLOR = { full: "#b5523a", mechanical: "#c6a15a", none: "#8a8070" } as const;
-const FLASH_SCREEN_S = 0.45;
 
 const realNow = (tl: Timeline) => displayToReal(tl, usePlayer.getState().t);
 
@@ -135,36 +131,6 @@ export function Charges({
   );
 }
 
-/** Lampo di scoppio: dura 0,45 s a schermo, qualunque sia il rallentamento. */
-export function Flashes({ timeline }: { timeline: Timeline }) {
-  const live = timeline.tracks.filter((t) => t.yield === "full");
-  const refs = useRef<(THREE.Mesh | null)[]>([]);
-  const at = useMemo(() => live.map((t) => realToDisplay(timeline, t.tEnd)), [live, timeline]);
-  useFrame(() => {
-    const d = usePlayer.getState().t;
-    live.forEach((tr, i) => {
-      const m = refs.current[i];
-      if (!m) return;
-      const k = (d - at[i]) / FLASH_SCREEN_S;
-      m.visible = k >= 0 && k < 1;
-      if (!m.visible) return;
-      m.scale.setScalar(0.4 + Math.max(0.6, tr.bubbleR * 0.5) * Math.sqrt(k));
-      (m.material as THREE.MeshBasicMaterial).opacity = Math.pow(1 - k, 1.5);
-    });
-  });
-  return (
-    <group>
-      {live.map((tr, i) => (
-        <mesh key={tr.id} ref={(m) => void (refs.current[i] = m)} position={tr.end} visible={false}>
-          <sphereGeometry args={[1, 24, 16]} />
-          {/* Colore fuori scala per il bloom. */}
-          <meshBasicMaterial color={new THREE.Color(6, 4.2, 2.4)} transparent depthWrite={false} toneMapped={false} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
 /**
  * Fronti d'urto: raggio = 1 490 m/s × tempo dallo scoppio, nel tempo reale. Il segmento
  * "onda" della linea del tempo li rallenta di centinaia di volte.
@@ -185,6 +151,26 @@ export function ShockFronts({
   const refs = useRef<(THREE.Mesh | null)[]>([]);
   const tag = useRef<HTMLDivElement>(null);
   const reach = result.wave.reachM;
+  // In Atlantico il fronte è acqua compressa: trasparente, brilla solo di taglio sul bordo. La
+  // piega dell'immagine la fa ShockLens.
+  const rim = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { uReach: { value: 1 } },
+        vertexShader:
+          "varying vec3 vN; varying vec3 vV; varying float vR; void main() { vec4 mv = modelViewMatrix * vec4( position, 1.0 ); vN = normalize( normalMatrix * normal ); vV = normalize( -mv.xyz ); vR = length( modelMatrix[0].xyz ); gl_Position = projectionMatrix * mv; }",
+        fragmentShader:
+          "uniform float uReach; varying vec3 vN; varying vec3 vV; varying float vR; void main() { float f = 1.0 - abs( dot( vN, vV ) ); float a = ( 0.55 * pow( f, 7.0 ) + 0.03 * f ) * pow( max( 0.0, 1.0 - vR / uReach ), 0.8 ); gl_FragColor = vec4( vec3( 0.75, 1.0, 1.0 ) * a, 1.0 ); }",
+      }),
+    [],
+  );
+  useEffect(() => () => rim.dispose(), [rim]);
+  useEffect(() => {
+    rim.uniforms.uReach.value = reach;
+  }, [rim, reach]);
   const primary = useMemo(() => [...live].sort((a, b) => a.slantPh - b.slantPh)[0] ?? null, [live]);
   useFrame(() => {
     const t = realNow(timeline);
@@ -196,7 +182,7 @@ export function ShockFronts({
       if (!m.visible) return;
       m.scale.setScalar(Math.max(0.3, r));
       const u = r / reach;
-      (m.material as THREE.MeshBasicMaterial).opacity = subtle ? 0.18 * Math.pow(1 - u, 0.8) : 0.45 * Math.pow(1 - u, 0.55);
+      if (!subtle) (m.material as THREE.MeshBasicMaterial).opacity = 0.45 * Math.pow(1 - u, 0.55);
     });
     if (tag.current && primary) {
       const r = (t - primary.tEnd) * SOUND_MPS;
@@ -216,15 +202,12 @@ export function ShockFronts({
     <group>
       {live.map((tr, i) => (
         <mesh key={tr.id} ref={(m) => void (refs.current[i] = m)} position={tr.end} visible={false}>
-          <sphereGeometry args={[1, subtle ? 48 : 28, subtle ? 32 : 18]} />
-          <meshBasicMaterial
-            color={subtle ? "#cfe6e2" : "#c6a15a"}
-            wireframe={!subtle}
-            transparent
-            depthWrite={false}
-            blending={subtle ? THREE.AdditiveBlending : THREE.NormalBlending}
-            side={subtle ? THREE.BackSide : THREE.FrontSide}
-          />
+          <sphereGeometry args={[1, subtle ? 128 : 28, subtle ? 96 : 18]} />
+{subtle ? (
+            <primitive object={rim} attach="material" />
+          ) : (
+            <meshBasicMaterial color="#c6a15a" wireframe transparent depthWrite={false} />
+          )}
         </mesh>
       ))}
       {hit && primary && (
@@ -232,68 +215,6 @@ export function ShockFronts({
           <div className="wave-tag" ref={tag} style={{ opacity: 0 }} />
         </Html>
       )}
-    </group>
-  );
-}
-
-const bubbleMaterial = (subtle: boolean) =>
-  new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: { uTime: { value: 0 }, uSubtle: { value: subtle ? 1 : 0 } },
-    vertexShader: /* glsl */ `
-      uniform float uTime;
-      varying vec3 vN;
-      varying vec3 vV;
-      void main() {
-        // Superficie della bolla che trema: piccole onde, non una sfera da manuale.
-        vec3 p = position * (1.0 + 0.035 * sin(position.x * 7.0 + uTime * 9.0) * sin(position.y * 6.0 - uTime * 7.0));
-        vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        vN = normalize(normalMatrix * normal);
-        vV = normalize(-mv.xyz);
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform float uSubtle;
-      varying vec3 vN;
-      varying vec3 vV;
-      void main() {
-        float rim = pow(1.0 - abs(dot(vN, vV)), 2.5);
-        vec3 gas = mix(vec3(0.55, 0.66, 0.64), vec3(0.85, 0.95, 0.95), rim);
-        float a = mix(0.14, 0.08, uSubtle) + rim * mix(0.35, 0.6, uSubtle);
-        gl_FragColor = vec4(gas, a);
-      }`,
-  });
-
-/**
- * Bolle di gas: raggio massimo e primo periodo dal modello; cicli successivi smorzati e
- * risalita come ipotesi di resa (src/sim/timeline.ts).
- */
-export function Bubbles({ timeline, subtle }: { timeline: Timeline; subtle: boolean }) {
-  const live = timeline.tracks.filter((t) => t.yield === "full" && t.bubbleR > 0).slice(0, 8);
-  const refs = useRef<(THREE.Mesh | null)[]>([]);
-  const material = useMemo(() => bubbleMaterial(subtle), [subtle]);
-  useFrame(({ clock }) => {
-    material.uniforms.uTime.value = clock.elapsedTime;
-    const t = realNow(timeline);
-    live.forEach((tr: ChargeTrack, i) => {
-      const m = refs.current[i];
-      if (!m) return;
-      const tau = t - tr.tEnd;
-      const r = bubbleRadius(tr, tau);
-      m.visible = r > 0;
-      if (!m.visible) return;
-      m.scale.setScalar(r);
-      m.position.set(tr.end[0], tr.end[1] + bubbleRise(tr, tau), tr.end[2]);
-    });
-  });
-  return (
-    <group>
-      {live.map((tr, i) => (
-        <mesh key={tr.id} ref={(m) => void (refs.current[i] = m)} material={material} visible={false}>
-          <sphereGeometry args={[1, 48, 32]} />
-        </mesh>
-      ))}
     </group>
   );
 }

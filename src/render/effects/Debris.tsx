@@ -6,6 +6,8 @@ import type { SimResult } from "@/sim/model";
 import { fragmentAt, fragmentsOf, throwDistance, type Fragment } from "@/sim/debris";
 import { hydroAt } from "@/sim/hydrostatics";
 import { displayToReal, type Timeline } from "@/sim/timeline";
+import { applyWeathering } from "@/render/hullMaterial";
+import { useLook } from "@/render/look";
 import { usePlayer } from "@/render/player";
 
 /**
@@ -57,10 +59,16 @@ function Layer({
     });
     mesh.instanceMatrix.needsUpdate = true;
   });
+  const look = useLook();
+  const mat = useMemo(
+    () => applyWeathering(new THREE.MeshStandardMaterial({ color, metalness, roughness: 0.6, side: THREE.DoubleSide }), look, { scale: 3, rust: metalness > 0 ? 1.2 : 0 }),
+    [color, metalness, look],
+  );
+  useEffect(() => () => mat.dispose(), [mat]);
   if (!frags.length) return null;
   return (
     <instancedMesh ref={ref} args={[geo, undefined, frags.length]} frustumCulled={false}>
-      <meshStandardMaterial color={color} metalness={metalness} roughness={0.7} side={THREE.DoubleSide} flatShading />
+      <primitive object={mat} attach="material" />
     </instancedMesh>
   );
 }
@@ -97,7 +105,7 @@ export function Debris({ boat, result, timeline, depth0 }: { boat: Boat; result:
   );
   return (
     <group>
-      <Layer frags={steel} timeline={timeline} depth0={depth0} color="#3a3d3c" geo={plate} metalness={0.6} />
+      <Layer frags={steel} timeline={timeline} depth0={depth0} color="#6b706e" geo={plate} metalness={0.6} />
       <Layer frags={wood} timeline={timeline} depth0={depth0} color="#8a6a44" geo={plank} metalness={0} />
     </group>
   );

@@ -9,7 +9,7 @@ documentato resta sempre separato da ciò che è ipotesi.
 
 **Online: <https://timrouter.dns.army/abisso/>**
 
-![Bolla di gas contro lo scafo di U-99 a 80 m](docs/img/bolla.jpg)
+![Squarcio nel fianco di un Tipo VIIC: lamiera strappata in petali, ordinate piegate, vernice saltata](docs/img/squarcio.jpg)
 
 > Modello di studio, non strumento operativo. Ogni formula dichiara la sua fonte e il suo
 > stato: *verificata*, *ricostruita* o *non trovata*. Il verdetto è un indice calibrato su
@@ -22,9 +22,10 @@ documentato resta sempre separato da ciò che è ipotesi.
 - **Ricostruisce nel tempo** discesa delle cariche, onda d'urto, bolla di gas con getto e
   frusta dello scafo, allagamento, assetto, emersione o implosione. Ogni fase ha la sua
   scala temporale (millisecondi, decimi di secondo, minuti), dichiarata sulla barra.
-- **Mostra il danno sullo scafo**: ammaccature, lamiera che rientra fra le ordinate,
-  squarci a petali, detriti che affondano o risalgono, acqua nei locali, carico sulle
-  paratie, cloro nelle batterie, nafta in superficie.
+- **Mostra il danno sullo scafo**: lamiera ammaccata che prende luce, campate che rientrano fra le
+  ordinate, vernice che salta fino al minio e all'acciaio attorno allo scoppio, squarci con i
+  lembi arrotolati e le ordinate spezzate, detriti, acqua nei locali, carico sulle paratie,
+  cloro nelle batterie, nafta in superficie.
 - **Riassume** il colpo in testa al report (distanza, raggio di rottura, locali allagati, acqua,
   assetto, sorte) e tiene il dettaglio in quattro schede: *Esito*, *Danni*, *Fisica*, *Fonti*.
 - **Risponde mentre si prova**: spostando un cursore la ricostruzione resta nel punto che si
@@ -61,6 +62,10 @@ A sinistra il colpo, al centro la ricostruzione con i comandi della vista, a des
 | ![Allagamento](docs/img/allagamento.jpg) | ![Implosione](docs/img/implosione.jpg) |
 | Acqua nei locali con il pelo libero orizzontale, battello a 59° di assetto. | Oltre la quota di collasso: sezioni schiacciate fra le campate e nube d'aria. |
 
+| ![Lampo](docs/img/lampo.jpg) | ![Bolla](docs/img/bolla.jpg) |
+|---|---|
+| Lo scoppio illumina lo scafo; il fronte d'urto piega l'immagine come una lente. | La bolla di gas si contrae, si increspa e lascia una nuvola di bollicine. |
+
 **Emersione**: U-202 riemerge di poppa, con la prua ancora appesantita dall'acqua.
 
 ![U-202 riemerge di poppa](docs/img/emersione.jpg)
@@ -77,7 +82,7 @@ A sinistra il colpo, al centro la ricostruzione con i comandi della vista, a des
 varianti del 1944) e nove ordigni (Mark VII, Mark VII Heavy, Mark X, US Mark 6, 7 e 9,
 Hedgehog, Squid).
 
-| ![Battelli](docs/img/battelli.png) | ![Armi](docs/img/armi.png) |
+| ![Battelli](docs/img/battelli.jpg) | ![Armi](docs/img/armi.jpg) |
 |---|---|
 
 ## Avvio
@@ -87,7 +92,7 @@ Serve Node.js 22 o successivo.
 ```bash
 npm install
 npm run dev        # http://localhost:8080
-npm test           # 75 test: calibrazione, catalogo, fisica, casi storici, video, interfaccia
+npm test           # 76 test: calibrazione, catalogo, fisica, casi storici, video, interfaccia, resa
 npm run build      # controllo dei tipi + sito statico in dist/
 npm run smoke      # screenshot headless (richiede `npm run preview` attivo)
 ```
@@ -149,6 +154,22 @@ Le fonti complete, con pagine e collegamenti, sono in:
 | `public/archive/` | Tavole e fotografie d'archivio di dominio pubblico |
 | `tests/` | `node:test` con alias `@/` (vedi `tests/alias.mjs`) |
 | `scripts/` | Smoke test, fotogrammi dello studio e dei casi storici con Chromium |
+
+## Resa grafica
+
+Tutto il dettaglio delle superfici è calcolato negli shader, in metri e nel riferimento del
+battello; i modelli 3D danno solo forma e materiali di base.
+
+- **Scafo**: corsi di lamiera e saldature, imbozzamento fra le ordinate al passo delle fonti, ruggine che
+  cola dagli ombrinali, velo verde al galleggiamento, scafo bagnato all'emersione.
+- **Acqua**: assorbimento che spegne prima il rosso, caustiche, fasci di luce, ombre, riflessi da un
+  ambiente che cambia con la quota.
+- **Danno**: rilievo delle ammaccature dallo stesso profilo del calcolo; il contorno dello squarcio è
+  una sola funzione, condivisa fra shader e geometria dei petali (un test le confronta).
+- **Scoppio**: lampo con luce propria, bolla con riflessione totale e schiuma, distorsione del fronte.
+
+Che cosa è calcolato e che cosa è resa è scritto nei sorgenti. Se la scena va a scatti: *Vista* →
+*Qualità alta* spenta toglie ombre, caustiche e grana fine.
 
 ## Tecnologie
 

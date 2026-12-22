@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { LOOK_CAUSTICS, LOOK_FOG, LOOK_GLSL, type Look } from "@/render/look";
+import { PLATING_COLOR, PLATING_GLSL, PLATING_WET } from "@/render/plating";
 import { OUTER_FACTOR, type ChargeResult } from "@/sim/model";
 
 /**
@@ -210,7 +212,13 @@ for ( int i = 0; i < MAX_WOUNDS; i++ ) {
 dmgWorld.y += uWhip * whipMode( dmgP.x / uLoa + 0.5 );
 dmgWorld.xyz += crushOffset( dmgP );
 vDmgWorld = dmgP;
+vPlate = dmgP;
+vPlateN = normalize( mat3( uBoatInv ) * mat3( modelMatrix ) * objectNormal );
 dmgWorld = uBoat * dmgWorld;
+vLookWorld = dmgWorld.xyz;
+#ifdef USE_FOG
+  vFogDepth = - ( viewMatrix * dmgWorld ).z;
+#endif
 vec4 mvPosition = viewMatrix * dmgWorld;
 gl_Position = projectionMatrix * mvPosition;
 `;
@@ -252,6 +260,16 @@ float dmgSeverity( vec3 p ) {
   }
   return m;
 }
+// Vicinanza allo scoppio, 0–1: la vernice salta dove l'onda è ancora forte, non ovunque arrivi
+// un danno (la gravità del modello si estende molto più in là).
+float dmgNear( vec3 p ) {
+  float m = 0.0;
+  for ( int i = 0; i < MAX_CHARGES; i++ ) {
+    if ( i >= uChargeCount ) break;
+    m = max( m, ( 1.0 - smoothstep( 0.22, 1.0, distance( p, uCharges[i].xyz ) / uCharges[i].w ) ) * uChargeK[i] );
+  }
+  return m;
+}
 // Scala della legenda, con le stesse soglie di levelOf(): 0,1 · 0,28 · 0,55 · 0,85.
 vec3 dmgLegend( float s ) {
   vec3 c0 = vec3( 0.77, 0.80, 0.72 );
@@ -267,93 +285,234 @@ vec3 dmgLegend( float s ) {
 }
 `;
 
+/**
+ * Contorno dello squarcio, uguale qui e nella geometria dei petali (Petals.tsx): raggio in
+ * funzione dell'angolo, con le lacerazioni fra un petalo e l'altro. `holeEdge` è la copia
+ * in TypeScript; tests/render.test.ts le confronta.
+ */
+export function holeEdge(th: number, petals: number, phase: number) {
+  const lobes = petals > 0.5 ? 0.2 * Math.pow(0.5 + 0.5 * Math.cos(petals * th + phase), 3) - 0.05 : 0;
+  return 1 + lobes + 0.045 * Math.sin(7 * th + phase * 3.1) + 0.035 * Math.sin(13 * th - phase * 5.3) + 0.022 * Math.sin(29 * th + phase * 1.7);
+}
+
+export const GLSL_HOLE_EDGE = /* glsl */ `
+float holeEdge( float th, float petals, float phase ) {
+  float lobes = petals > 0.5 ? 0.2 * pow( 0.5 + 0.5 * cos( petals * th + phase ), 3.0 ) - 0.05 : 0.0;
+  return 1.0 + lobes + 0.045 * sin( 7.0 * th + phase * 3.1 ) + 0.035 * sin( 13.0 * th - phase * 5.3 ) + 0.022 * sin( 29.0 * th + phase * 1.7 );
+}
+`;
+
+/** Prima di tutto: gravità, squarci, ammaccature. Lascia dmgSev, dmgRim, dmgLip, dmgH. */
 const FRAGMENT_COLOR = /* glsl */ `
 float dmgSev = dmgSeverity( vDmgWorld );
 float dmgRim = 0.0;
 float dmgLip = 0.0;
+float dmgCrack = 0.0;
+// Rilievo delle ammaccature, m (negativo = rientra): la geometria si sposta già nel vertice,
+// ma le normali no; senza questo la lamiera ammaccata resterebbe liscia alla luce.
+float dmgH = 0.0;
 for ( int i = 0; i < MAX_WOUNDS; i++ ) {
   if ( i >= uWoundCount ) break;
+  vec3 v = vDmgWorld - uWounds[i].xyz;
+  vec3 nIn = vec3( 0.0, uWoundsB[i].z, uWoundsB[i].w );
+  float dentR = uWoundsB[i].x;
+  float d3 = length( v );
+  if ( d3 < dentR ) {
+    float u = 1.0 - d3 / dentR;
+    float fr = sin( 3.14159265 * vDmgWorld.x / uFrameS );
+    dmgH -= uWoundsB[i].y * u * u + uWoundsC[i].x * u * fr * fr;
+    // Pieghe a raggiera, dove la lamiera si è accorciata.
+    float th0 = atan( dot( v, vec3( 0.0, nIn.z, -nIn.y ) ), v.x );
+    dmgH -= 0.05 * uWoundsB[i].y * u * ( 0.5 + 0.5 * sin( th0 * 9.0 + lkNoise( vDmgWorld * 1.1 ) * 5.0 ) );
+  }
   float h = uWounds[i].w;
   if ( h <= 0.0 ) continue;
-  float d = distance( vDmgWorld, uWounds[i].xyz );
-  // Bordo strappato: il raggio dello squarcio oscilla col rumore, a scala di lamiera.
-  float jag = ( dmgNoise( vDmgWorld * 2.6 ) - 0.5 ) * 0.4 + ( dmgNoise( vDmgWorld * 9.0 ) - 0.5 ) * 0.18;
-  // Radici dei petali: il bordo si incava fra un petalo e l'altro (n lobi attorno allo squarcio).
-  float petals = uWoundsC[i].y;
-  if ( petals > 0.5 ) {
-    vec3 nIn = vec3( 0.0, uWoundsB[i].z, uWoundsB[i].w );
-    vec3 t2 = vec3( 0.0, nIn.z, -nIn.y );
-    vec3 v = vDmgWorld - uWounds[i].xyz;
-    float th = atan( dot( v, t2 ), v.x );
-    jag += 0.16 * cos( petals * th + uWoundsC[i].z );
-  }
-  float edge = h * ( 1.0 + jag );
-  if ( d < edge ) discard;
-  dmgRim = max( dmgRim, 1.0 - smoothstep( edge, edge + h * 0.6, d ) );
-  dmgLip = max( dmgLip, 1.0 - smoothstep( edge, edge + 0.06 + h * 0.08, d ) );
+  float depth = dot( v, nIn );
+  if ( abs( depth ) > 1.6 + h ) continue;
+  float t2 = dot( v, vec3( 0.0, nIn.z, -nIn.y ) );
+  float lateral = length( vec2( v.x, t2 ) );
+  float th = atan( t2, v.x );
+  float edge = h * holeEdge( th, uWoundsC[i].y, uWoundsC[i].z );
+  if ( lateral < edge ) discard;
+  dmgRim = max( dmgRim, 1.0 - smoothstep( edge, edge + h * 0.75 + 0.15, lateral ) );
+  dmgLip = max( dmgLip, 1.0 - smoothstep( edge, edge + 0.018 + h * 0.022, lateral ) );
+  // Il labbro si piega verso l'interno prima di strapparsi.
+  float roll = 1.0 - smoothstep( edge, edge + h * 0.42, lateral );
+  dmgH -= roll * roll * h * 0.22;
+  // Cricche: poche, sottili, dalle radici degli strappi verso fuori.
+  float spokes = abs( sin( th * uWoundsC[i].y * 0.5 + uWoundsC[i].z * 0.5 + ( lkNoise( vDmgWorld * 3.0 ) - 0.5 ) * 0.5 ) );
+  float reach = 1.0 - smoothstep( edge, edge + h * ( 0.5 + 0.5 * lkNoise( vec3( th * 3.0, 1.0, 2.0 ) ) ), lateral );
+  dmgCrack = max( dmgCrack, ( 1.0 - smoothstep( 0.0, 0.028 + fwidth( spokes ), spokes ) ) * reach );
 }
-float grain = dmgNoise( vDmgWorld * 1.7 );
+Plating plt = plating( vPlate, vPlateN );
+float dmgBare = 0.0;
+float dmgPrimer = 0.0;
+${PLATING_COLOR}
 if ( uMode < 0.5 ) {
   // Controllo: la tinta è l'indice di gravità, leggibile come la legenda.
   float w = smoothstep( 0.06, 0.22, dmgSev ) * 0.88;
-  diffuseColor.rgb = mix( diffuseColor.rgb, dmgLegend( dmgSev ), w );
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.1, 0.07, 0.06 ), dmgRim * 0.8 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, dmgLegend( dmgSev ) * ( 1.0 - 0.2 * plt.seam ), w );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.1, 0.07, 0.06 ), max( dmgRim * dmgRim * 0.7, dmgCrack ) );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.95, 0.9, 0.8 ), dmgLip * 0.7 );
 } else {
-  // Atlantico: lamiera sporca e annerita, vernice che salta a chiazze, nerofumo agli squarci.
-  float flake = dmgNoise( vDmgWorld * 6.0 ) * 0.6 + dmgNoise( vDmgWorld * 1.4 ) * 0.4;
-  diffuseColor.rgb *= 1.0 - 0.3 * smoothstep( 0.1, 0.45, dmgSev );
-  float strip = smoothstep( 0.32, 0.78, dmgSev + ( flake - 0.5 ) * 0.4 );
-  vec3 bare = mix( vec3( 0.15, 0.15, 0.145 ), vec3( 0.19, 0.105, 0.06 ), smoothstep( 0.45, 0.8, flake ) );
-  diffuseColor.rgb = mix( diffuseColor.rgb, bare, strip );
-  float soot = smoothstep( 0.55, 0.95, dmgSev ) * ( 0.55 + 0.45 * flake );
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.03, 0.028, 0.027 ), max( soot, dmgRim * 0.9 ) );
-  // Labbro della lamiera appena strappata: acciaio vivo, chiaro.
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.62, 0.6, 0.56 ), dmgLip * 0.85 );
+  // Atlantico. Sott'acqua non brucia niente: l'urto fa saltare la vernice a scaglie, prima fino
+  // al minio poi fino all'acciaio, e dove la lamiera ha ceduto resta la linea delle ordinate.
+  float flakes = lkFbm( vDmgWorld * 1.7 ) * 0.66 + lkFbm( vDmgWorld * 8.0 ) * 0.34;
+  float onFrame = 1.0 - abs( sin( 3.14159265 * vDmgWorld.x / uFrameS ) );
+  // Poche scaglie dove ci sono solo falle, larghe chiazze vicino alla rottura.
+  float near = dmgNear( vDmgWorld );
+  float shock = 0.16 * smoothstep( 0.24, 0.6, dmgSev ) + 0.62 * near * near + 0.12 * onFrame * near + dmgRim * 0.30 + plt.seam * 0.10 * near;
+  float cut = 0.80 - shock * 0.36;
+  dmgPrimer = smoothstep( cut - 0.028, cut - 0.016, flakes ) * step( 0.18, dmgSev );
+  dmgBare = smoothstep( cut + 0.012, cut + 0.028, flakes ) * step( 0.18, dmgSev );
+  if ( uKind > 1.5 && uKind < 2.5 ) { dmgPrimer = 0.0; dmgBare *= 0.0; diffuseColor.rgb *= 1.0 - 0.25 * smoothstep( 0.3, 0.9, dmgSev ); }
+  vec3 primer = vec3( 0.235, 0.070, 0.040 ) * ( 0.75 + 0.5 * flakes );
+  vec3 steel = mix( vec3( 0.235, 0.24, 0.24 ), vec3( 0.21, 0.115, 0.062 ), smoothstep( 0.42, 0.62, lkFbm( vDmgWorld * 3.1 + 9.0 ) ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, primer, dmgPrimer );
+  diffuseColor.rgb = mix( diffuseColor.rgb, steel, dmgBare );
+  // Ombra sottile sotto il bordo della scaglia: la vernice ha uno spessore.
+  diffuseColor.rgb *= 1.0 - 0.45 * smoothstep( cut - 0.040, cut - 0.028, flakes ) * ( 1.0 - dmgPrimer ) * step( 0.18, dmgSev );
+  // Residui dell'esplosivo: un alone scuro, solo attorno allo squarcio.
+  float soot = dmgRim * dmgRim * ( 0.45 + 0.55 * lkFbm( vDmgWorld * 1.3 + 5.0 ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.22 + vec3( 0.006 ), soot * 0.9 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.012 ), dmgCrack * 0.95 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.60, 0.59, 0.56 ), dmgLip * 0.9 );
 }
+${PLATING_WET}
 `;
 
 const FRAGMENT_NORMAL = /* glsl */ `
-// Lamiera spiegazzata: la normale si increspa con un rumore liscio (due scale), più forte
-// dove il danno cresce e sul labbro dello squarcio. Niente normali di faccetta: sulle mesh
-// rade dei modelli generati diventerebbero una scacchiera.
 {
-  float crumple = smoothstep( 0.25, 0.8, dmgSev ) * 0.55 + dmgRim * 0.6;
-  if ( crumple > 0.001 ) {
-    vec3 q = vDmgWorld * 1.3;
-    vec3 j1 = vec3( dmgNoise( q ), dmgNoise( q + 7.1 ), dmgNoise( q + 13.7 ) ) - 0.5;
-    vec3 q2 = vDmgWorld * 4.2;
-    vec3 j2 = vec3( dmgNoise( q2 ), dmgNoise( q2 + 3.3 ), dmgNoise( q2 + 9.9 ) ) - 0.5;
-    vec3 jitter = ( viewMatrix * vec4( j1 * 0.8 + j2 * 0.35, 0.0 ) ).xyz;
-    normal = normalize( normal + jitter * clamp( crumple, 0.0, 1.0 ) );
-  }
+  // Lamiera spiegazzata dove il danno cresce: onde larghe e pieghe, non rumore fine.
+  float crumple = smoothstep( 0.3, 0.85, dmgSev );
+  float folds = ( lkFbm( vDmgWorld * vec3( 0.9, 1.3, 1.3 ) ) - 0.5 ) * 0.10 * crumple + ( lkNoise( vDmgWorld * 4.5 ) - 0.5 ) * 0.022 * ( crumple * 0.6 + dmgRim );
+  float scale = uMode < 0.5 ? 0.7 : 1.0;
+  float h = plt.height + ( dmgH + folds ) * scale - ( dmgPrimer + dmgBare ) * 0.0016 - dmgCrack * 0.01;
+  normal = plBump( normal, h, -vViewPosition );
 }
 `;
 
 const FRAGMENT_ROUGH = /* glsl */ `
-roughnessFactor = mix( roughnessFactor, 0.95, smoothstep( 0.45, 0.95, dmgSev ) );
-roughnessFactor = mix( roughnessFactor, 0.35, dmgLip );
+if ( uKind < 1.5 || uKind > 2.5 ) roughnessFactor = clamp( roughnessFactor * ( 0.86 + 0.34 * plt.grime ), 0.24, 0.95 );
+if ( uGrit > 0.5 ) {
+  roughnessFactor = mix( roughnessFactor, 0.93, plt.rust );
+  roughnessFactor = mix( roughnessFactor, 0.55, plt.slime * 0.6 );
+}
+roughnessFactor = mix( roughnessFactor, 0.80, dmgPrimer );
+roughnessFactor = mix( roughnessFactor, 0.55, dmgBare );
+roughnessFactor = mix( roughnessFactor, 0.90, dmgRim * dmgRim * 0.8 );
+roughnessFactor = mix( roughnessFactor, 0.28, dmgLip );
+roughnessFactor = mix( roughnessFactor, 0.16, plWet * 0.85 );
 `;
 
 const FRAGMENT_METAL = /* glsl */ `
-metalnessFactor = mix( metalnessFactor, 0.85, dmgLip );
+if ( uKind > 0.5 && ( uKind < 1.5 || uKind > 2.5 ) ) metalnessFactor *= 0.35; // vernice, non metallo nudo
+metalnessFactor = mix( metalnessFactor, 0.0, max( plt.rust * uGrit, dmgPrimer ) );
+metalnessFactor = mix( metalnessFactor, 0.62, dmgBare * ( 1.0 - dmgRim ) );
+metalnessFactor = mix( metalnessFactor, 0.90, dmgLip );
 `;
 
-/** Applica il danno a un MeshStandardMaterial (lo modifica: passare un clone). */
-export function applyDamage(mat: THREE.MeshStandardMaterial, uniforms: DamageUniforms) {
+/** Che cosa riveste un materiale: decide lamiere, legno o semplice sporco. */
+export type SurfaceKind = 0 | 1 | 2 | 3;
+
+export type Surface = {
+  kind: SurfaceKind;
+  /** Galleggiamento nel riferimento del battello, m (y). */
+  waterline: number;
+  /** Quota del ponte, m (y). */
+  deckY: number;
+};
+
+const VARYINGS = /* glsl */ `
+varying vec3 vPlate;
+varying vec3 vPlateN;
+varying vec3 vLookWorld;
+`;
+
+/** Applica dettaglio, acqua e danno a un MeshStandardMaterial (lo modifica: passare un clone). */
+export function applyDamage(mat: THREE.MeshStandardMaterial, uniforms: DamageUniforms, look: Look, surface: Surface) {
+  const own = { uKind: { value: surface.kind }, uWaterline: { value: surface.waterline }, uDeckY: { value: surface.deckY } };
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, look, own);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\n${COMMON}`)
-      .replace("#include <project_vertex>", VERTEX_PROJECT);
+      .replace("#include <common>", `#include <common>\n${COMMON}\n${VARYINGS}`)
+      .replace("#include <project_vertex>", VERTEX_PROJECT)
+      .replace("#include <fog_vertex>", "");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\n${COMMON}\n${FRAGMENT_FUNCS}`)
+      .replace("#include <common>", `#include <common>\n${COMMON}\n${VARYINGS}\n${LOOK_GLSL}\n${PLATING_GLSL}\n${GLSL_HOLE_EDGE}\n${FRAGMENT_FUNCS}`)
       .replace("#include <color_fragment>", `#include <color_fragment>\n${FRAGMENT_COLOR}`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n${FRAGMENT_ROUGH}`)
       .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>\n${FRAGMENT_METAL}`)
-      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${FRAGMENT_NORMAL}`);
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${FRAGMENT_NORMAL}`)
+      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${LOOK_CAUSTICS}`)
+      .replace("#include <fog_fragment>", LOOK_FOG);
   };
-  mat.customProgramCacheKey = () => "abisso-damage-v5";
+  mat.customProgramCacheKey = () => "abisso-damage-v6";
+  mat.needsUpdate = true;
+  return mat;
+}
+
+/**
+ * Solo dettaglio, acqua e caustiche, senza danno: armi, detriti, petali e pezzi strutturali.
+ * Le coordinate sono quelle dell'oggetto, moltiplicate per `scale` (gli ordigni sono piccoli:
+ * graffi e ruggine vanno infittiti).
+ */
+export function applyWeathering(mat: THREE.MeshStandardMaterial, look: Look, opt: { scale?: number; rust?: number } = {}) {
+  const own = {
+    uKind: { value: 0 },
+    uWaterline: { value: -1e3 },
+    uDeckY: { value: 0 },
+    uFrameS: { value: 0.6 },
+    uObjScale: { value: opt.scale ?? 1 },
+    uRust: { value: opt.rust ?? 1 },
+  };
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, look, own);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", `#include <common>\n${VARYINGS}\nuniform float uObjScale;`)
+      .replace(
+        "#include <project_vertex>",
+        `vec4 lkLocal = vec4( transformed, 1.0 );
+        #ifdef USE_INSTANCING
+          lkLocal = instanceMatrix * lkLocal;
+          vPlate = ( transformed + instanceMatrix[3].xyz * 0.37 ) * uObjScale;
+        #else
+          vPlate = transformed * uObjScale;
+        #endif
+        vPlateN = objectNormal;
+        vLookWorld = ( modelMatrix * lkLocal ).xyz;
+        #include <project_vertex>`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\nuniform float uFrameS;\nuniform float uRust;\n${VARYINGS}\n${LOOK_GLSL}\n${PLATING_GLSL}`)
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        Plating plt = plating( vPlate, vPlateN );
+        plt.rust = clamp( plt.rust * uRust, 0.0, 1.0 );
+        ${PLATING_COLOR}
+        // Vernici nere generate: un ordigno era grigio scuro, non un buco nell'immagine.
+        diffuseColor.rgb = max( diffuseColor.rgb, vec3( 0.050, 0.056, 0.056 ) * ( 0.8 + 0.5 * plt.grime ) );
+        ${PLATING_WET}
+        // Graffi: tratti sottili fino al metallo.
+        float scr = smoothstep( 0.80, 0.86, lkNoise( vPlate * vec3( 3.0, 38.0, 5.0 ) ) ) * smoothstep( 0.45, 0.65, lkNoise( vPlate * 2.1 + 3.0 ) );
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.42, 0.41, 0.39 ), scr * 0.55 * uGrit );`,
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+        roughnessFactor = clamp( roughnessFactor * ( 0.85 + 0.35 * plt.grime ), 0.2, 0.95 );
+        roughnessFactor = mix( roughnessFactor, 0.93, plt.rust * uGrit );
+        roughnessFactor = mix( roughnessFactor, 0.35, scr );
+        roughnessFactor = mix( roughnessFactor, 0.18, plWet * 0.85 );`,
+      )
+      .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = mix( metalnessFactor, 0.0, plt.rust * uGrit );")
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = plBump( normal, plt.height / uObjScaleF + scr * -0.0004, -vViewPosition );")
+      .replace("uniform float uRust;", "uniform float uRust;\nuniform float uObjScale;\n#define uObjScaleF uObjScale")
+      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${LOOK_CAUSTICS}`)
+      .replace("#include <fog_fragment>", LOOK_FOG);
+  };
+  mat.customProgramCacheKey = () => "abisso-weather-v1";
   mat.needsUpdate = true;
   return mat;
 }
@@ -363,11 +522,12 @@ export function applyDamage(mat: THREE.MeshStandardMaterial, uniforms: DamageUni
  * (entro 1,3 volte il raggio dello squarcio, il massimo del bordo strappato). Il modello generato non è sempre più largo
  * del cilindro del Druckkörper: senza maschera il cilindro sporgerebbe dai fianchi.
  */
-export function applyBreachMask(mat: THREE.MeshStandardMaterial, uniforms: DamageUniforms) {
+export function applyBreachMask(mat: THREE.MeshStandardMaterial, uniforms: DamageUniforms, look: Look) {
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, look);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\n${COMMON}`)
+      .replace("#include <common>", `#include <common>\n${COMMON}\n${VARYINGS}`)
+      .replace("#include <fog_vertex>", "")
       .replace(
         "#include <project_vertex>",
         `vec4 bw = uBoatInv * modelMatrix * vec4( transformed, 1.0 );
@@ -375,11 +535,16 @@ export function applyBreachMask(mat: THREE.MeshStandardMaterial, uniforms: Damag
         bw.y += uWhip * whipMode( bw.x / uLoa + 0.5 );
         bw.xyz += crushOffset( vDmgWorld );
         bw = uBoat * bw;
+        vLookWorld = bw.xyz;
+        #ifdef USE_FOG
+          vFogDepth = - ( viewMatrix * bw ).z;
+        #endif
         vec4 mvPosition = viewMatrix * bw;
         gl_Position = projectionMatrix * mvPosition;`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\n${COMMON}\n${FRAGMENT_FUNCS}`)
+      .replace("#include <common>", `#include <common>\n${COMMON}\n${VARYINGS}\n${LOOK_GLSL}\n${FRAGMENT_FUNCS}`)
+      .replace("#include <fog_fragment>", LOOK_FOG)
       .replace(
         "#include <clipping_planes_fragment>",
         `#include <clipping_planes_fragment>
@@ -396,14 +561,18 @@ export function applyBreachMask(mat: THREE.MeshStandardMaterial, uniforms: Damag
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
-        // In Atlantico la lamiera interna è acciaio annerito, non la scala della legenda.
+        // Corpo resistente visto dallo squarcio: acciaio ossidato, cordoni ad anello a ogni
+        // ordinata, colature. La luce ci arriva poco: più si va dentro, più è cupo.
         if ( uMode > 0.5 ) {
-          float g = dmgNoise( vDmgWorld * 1.8 ) * 0.65 + dmgNoise( vDmgWorld * 6.0 ) * 0.35;
-          diffuseColor.rgb = mix( vec3( 0.11, 0.1, 0.095 ), vec3( 0.2, 0.11, 0.06 ), smoothstep( 0.35, 0.75, g ) );
+          float g = lkFbm( vDmgWorld * 1.8 );
+          float ring = abs( fract( vDmgWorld.x / uFrameS ) - 0.5 ) * uFrameS;
+          diffuseColor.rgb = mix( vec3( 0.20, 0.19, 0.18 ), vec3( 0.27, 0.125, 0.055 ), smoothstep( 0.42, 0.68, g ) );
+          diffuseColor.rgb *= 0.55 + 0.45 * smoothstep( 0.0, 0.05, ring );
+          diffuseColor.rgb *= 0.42;
         }`,
       );
   };
-  mat.customProgramCacheKey = () => "abisso-breach-v5";
+  mat.customProgramCacheKey = () => "abisso-breach-v6";
   mat.needsUpdate = true;
   return mat;
 }

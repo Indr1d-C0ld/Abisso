@@ -54,6 +54,8 @@ export function densify(root: THREE.Object3D, edge = DENSIFY_EDGE_M) {
       meshes++;
     }
     after += (g.index ? g.index.count : g.getAttribute("position").count) / 3;
+    // L'originale resta per i raggi: rada, si interroga in fretta.
+    mesh.userData.coarse = geo;
     mesh.geometry = g;
   });
   return { meshes, before, after };

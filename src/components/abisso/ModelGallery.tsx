@@ -1,6 +1,10 @@
 import { OrbitControls, useGLTF } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import { Component, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Environment } from "@/render/environment";
+import { createDamageUniforms } from "@/render/hullMaterial";
+import { createLook, LookContext, useLook } from "@/render/look";
+import { weathered } from "@/render/weathered";
 import * as THREE from "three";
 import { BoatModel } from "@/components/abisso/BoatModel";
 import { BOAT_MODELS, type BoatModelDef } from "@/components/abisso/boatModels";
@@ -64,12 +68,13 @@ function CalcHull({ boatId }: { boatId: string }) {
 
 function ChargePreview({ id }: { id: ChargeModelId }) {
   const { scene } = useGLTF(CHARGE_MODELS[id].url);
+  const look = useLook();
   const obj = useMemo(() => {
-    const c = scene.clone(true);
+    const c = weathered(scene, look);
     const center = new THREE.Box3().setFromObject(c).getCenter(new THREE.Vector3());
     c.position.sub(center);
     return c;
-  }, [scene]);
+  }, [scene, look]);
   return <primitive object={obj} />;
 }
 
@@ -113,9 +118,16 @@ class GlBoundary extends Component<{ children: ReactNode }, { bad: boolean }> {
 
 export function ModelGallery() {
   const [key, setKey] = useState(`${ENTRIES[1].kind}:${ENTRIES[1].id}`);
-  const [overlay, setOverlay] = useState(true);
+  const [overlay, setOverlay] = useState(false);
   const entry = ENTRIES.find((e) => `${e.kind}:${e.id}` === key) ?? ENTRIES[0];
   const d = entry.size;
+  // Stessi materiali dello Studio, senza danno né acqua.
+  const look = useMemo(() => {
+    const l = createLook();
+    l.uGrit.value = 1;
+    return l;
+  }, []);
+  const damage = useMemo(() => createDamageUniforms(), []);
   return (
     <section className="gallery">
       <div className="gallery-bar">
@@ -145,13 +157,15 @@ export function ModelGallery() {
           <Canvas camera={{ fov: 38 }} dpr={[1, 1.6]}>
             <FitCamera size={d} />
             <color attach="background" args={["#1a2420"]} />
-            <hemisphereLight args={["#dfe8e4", "#2a2a24", 1.1]} />
-            <directionalLight position={[d, d * 1.5, d * 0.8]} intensity={2.2} />
-            <directionalLight position={[-d, d * 0.4, -d]} intensity={0.6} />
+            <LookContext.Provider value={look}>
+            <Environment mode="controllo" look={look} depth={() => 0} />
+            <directionalLight position={[d, d * 1.5, d * 0.8]} intensity={1.9} />
+            <directionalLight position={[-d, d * 0.4, -d]} intensity={0.7} />
             <Suspense fallback={null}>
-              {entry.kind === "boat" ? <BoatModel boatId={entry.id.split("@")[0]} era={entry.era} /> : <ChargePreview id={entry.id} />}
+              {entry.kind === "boat" ? <BoatModel boatId={entry.id.split("@")[0]} era={entry.era} damage={damage} look={look} /> : <ChargePreview id={entry.id} />}
             </Suspense>
             {entry.kind === "boat" && overlay && <CalcHull boatId={entry.id.split("@")[0]} />}
+            </LookContext.Provider>
             <OrbitControls makeDefault enableDamping />
           </Canvas>
         </GlBoundary>

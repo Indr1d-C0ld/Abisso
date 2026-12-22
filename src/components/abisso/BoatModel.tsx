@@ -4,7 +4,8 @@ import * as THREE from "three";
 import { boatById } from "@/data/boats";
 import { boatModelFor } from "@/components/abisso/boatModels";
 import type { Era } from "@/data/types";
-import { applyDamage, type DamageUniforms } from "@/render/hullMaterial";
+import { applyDamage, type DamageUniforms, type SurfaceKind } from "@/render/hullMaterial";
+import type { Look } from "@/render/look";
 import { densify } from "@/render/densify";
 import { stationRadii } from "@/sim/shape";
 
@@ -16,6 +17,7 @@ export function BoatModel({
   boatId,
   era = "1941",
   damage,
+  look,
   planes,
   onReady,
 }: {
@@ -23,6 +25,8 @@ export function BoatModel({
   era?: Era;
   /** Uniform condivisi del danno (src/render/hullMaterial.ts); senza, il modello è intatto. */
   damage?: DamageUniforms;
+  /** Acqua e luce della scena: con `damage` accende lamiere, ruggine e caustiche. */
+  look?: Look;
   planes?: THREE.Plane[];
   /** Chiamata a modello pronto, con l'oggetto già allineato al sistema del calcolo. */
   onReady?: (object: THREE.Object3D) => void;
@@ -36,19 +40,24 @@ export function BoatModel({
     // three.js li moltiplica e lo scafo esce quasi nero. Dove c'è la texture vale quella.
     // Con il danno ogni materiale viene clonato e modificato (squarci, tinta, ammaccature);
     // le cache di useGLTF restano intatte per la galleria.
+    const mid = stationRadii(boat, 0.5);
+    const waterline = boat.draft - mid.ry;
     model.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
+      mesh.castShadow = mesh.receiveShadow = true;
       const hasColor = Boolean(mesh.geometry.getAttribute("color"));
       const fix = (m: THREE.Material) => {
         const sm = m as THREE.MeshStandardMaterial;
         const needsColorFix = hasColor && sm.map && sm.vertexColors;
+        const kind = surfaceKind(mesh, sm);
+        mesh.userData.surface = Math.max(kind, (mesh.userData.surface as number | undefined) ?? 0);
         if (!needsColorFix && !damage) return m;
         const c = sm.clone();
         if (needsColorFix) c.vertexColors = false;
-        if (damage && (c as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+        if (damage && look && (c as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
           c.side = THREE.DoubleSide;
-          applyDamage(c, damage);
+          applyDamage(c, damage, look, { kind, waterline, deckY: mid.deck });
         }
         return c;
       };
@@ -76,7 +85,6 @@ export function BoatModel({
     }
     // Il generatore tende ad alzare l'opera morta: si porta l'altezza dello scafo su quella
     // dello scafo parametrico, così il rivestimento coincide con la geometria del calcolo.
-    const mid = stationRadii(boat, 0.5);
     const calcDepth = mid.deck + mid.ry;
     const scaleY = body.isEmpty() ? 1 : calcDepth / (body.max.y - body.min.y);
     pivot.scale.y = scaleY;
@@ -93,7 +101,7 @@ export function BoatModel({
     offset.add(pivot);
     offset.userData.scaleY = scaleY;
     return offset;
-  }, [scene, def, boat, damage]);
+  }, [scene, def, boat, damage, look]);
   useEffect(() => {
     object.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -107,6 +115,22 @@ export function BoatModel({
     onReady?.(object);
   }, [object, onReady]);
   return <primitive object={object} />;
+}
+
+/**
+ * Che superficie è: dai nomi dati dal generatore a nodi e materiali. Il legno si riconosce dal
+ * materiale; scafo e torre dal nodo (o da un antenato, perché le mesh a più materiali
+ * diventano figlie anonime).
+ */
+function surfaceKind(mesh: THREE.Mesh, mat: THREE.Material): SurfaceKind {
+  if (/timber|teak|hardwood|batten/i.test(mat.name)) return 2;
+  if (/glass|glazing|porcelain|insulator|wire|rigging|bronze|recess|shadow/i.test(mat.name)) return 0;
+  for (let o: THREE.Object3D | null = mesh, i = 0; o && i < 3; o = o.parent, i++) {
+    if (/_Group$/.test(o.name)) break;
+    if (/^(hull|saddle_tank|deck_casing|Sheer_strake|mine_shaft|deck_plating|Keel|bow_shutter|Pressure_body)/i.test(o.name)) return 1;
+    if (/^(conning_tower|sail|bridge$|bridge_coaming)/i.test(o.name)) return 3;
+  }
+  return 0;
 }
 
 function isShown(o: THREE.Object3D) {

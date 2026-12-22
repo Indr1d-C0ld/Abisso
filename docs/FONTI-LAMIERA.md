@@ -127,3 +127,11 @@ e la misura britannica sul battello catturato. **Deciso il 25/11/2026: resta 22 
 misura sul battello reale, coerente con la stima della Royal Navy usata per la taratura.
 La scheda del VIIC riporta entrambe le fonti. Il diametro del XXI è stato applicato; quelli di XB e Tipo II no, perché le fonti
 sono secondarie.
+
+## Resa degli squarci (22/12/2026)
+
+- Ordinate del fasciame esterno dietro lo squarcio: passo 0,5 m, **verificato** per IXC (Portsmouth
+  1946: 500 mm) e XB (M.Dv. 371/184: 500 mm); per le altre classi è lo stesso valore, assunto.
+- **Resa, non fonte**: larghezza dei corsi di lamiera (1,25 m) e distanza dei giunti (6,5 m), profondità
+  dell'imbozzamento fra le ordinate, tubi e cavi, quantità di ruggine, distanza a cui salta la
+  vernice (cresce fino al raggio usato per il fasciame esterno).

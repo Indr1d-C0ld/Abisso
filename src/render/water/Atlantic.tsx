@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { visualTime } from "@/render/clock";
 import { SeaSurface, Sky } from "@/render/water/SeaSurface";
 import { SUN } from "@/render/water/sea";
+import { LOOK_GLSL, useLook } from "@/render/look";
 
 /**
  * Ambiente "Atlantico": acqua alla quota viva del battello, mare e cielo sopra.
@@ -44,7 +45,8 @@ export function Atlantic({
   halfHeight: number;
 }) {
   const { scene } = useThree();
-  const water = useMemo(() => new THREE.Color(), []);
+  const look = useLook();
+  const water = look.uWaterCol.value;
   const fog = useMemo(() => new THREE.FogExp2(0x000000, 0.01), []);
   const waterDensity = useRef(0.01);
   const above = useRef(false);
@@ -65,6 +67,9 @@ export function Atlantic({
   useFrame(({ camera, controls }) => {
     const d = depth();
     water.copy(DEEP).lerp(SHALLOW, Math.exp(-Math.max(0, d) / 45));
+    look.uLookTime.value = visualTime();
+    look.uSurfaceY.value = d;
+    look.uHigh.value = quality === "alta" ? 1 : 0;
     // Senza mare la vista resta sott'acqua anche a battello emerso.
     above.current = sea && camera.position.y > d;
     const target = (controls as unknown as { target?: THREE.Vector3 } | null)?.target;
@@ -73,32 +78,85 @@ export function Atlantic({
     // Foschia adattiva: a camera lontana si dirada, così il battello resta leggibile a ogni
     // distanza e lo sfondo conserva la profondità. È una scelta di lettura, non ottica.
     waterDensity.current = baseDensity * THREE.MathUtils.clamp(70 / Math.max(1, dist), 0.25, 1);
+    look.uAbove.value = above.current ? 1 : 0;
+    look.uWaterDens.value = waterDensity.current;
     fog.color.copy(above.current ? HAZE : water);
     fog.density = above.current ? 0.0009 : waterDensity.current;
     // In aria la luce è quella del cielo coperto; sott'acqua si attenua con la quota.
     const light = Math.max(0.22, Math.exp(-d / 70));
     if (hemi.current) {
-      hemi.current.intensity = above.current ? 1.5 : 0.55 + light * 0.9;
+      // Il resto della luce diffusa arriva dall'ambiente riflesso (environment.tsx).
+      hemi.current.intensity = above.current ? 0.35 : 0.2 + light * 0.3;
       hemi.current.color.copy(above.current ? AIR.hemi : UNDER.hemi);
     }
     if (sun.current) {
-      sun.current.intensity = above.current ? 2.1 : 0.5 + light * 2.4;
+      sun.current.intensity = above.current ? 2.4 : 0.6 + light * 2.5;
       sun.current.position.copy(above.current ? AIR.from : UNDER.from);
       sun.current.color.copy(above.current ? AIR.sun : UNDER.sun);
     }
-    if (reading.current) reading.current.intensity = above.current ? 0.2 : 0.35;
+    if (reading.current) reading.current.intensity = above.current ? 0.2 : 0.4 + 1.5 * (1 - light);
   }, -0.5);
   return (
     <>
       <hemisphereLight ref={hemi} args={["#ffffff", new THREE.Color(0.02, 0.04, 0.05), 1]} />
-      <directionalLight ref={sun} position={[10, 80, 25]} />
+      <directionalLight
+        ref={sun}
+        position={[10, 80, 25]}
+        castShadow={quality === "alta"}
+        shadow-mapSize={[4096, 1024]}
+        shadow-bias={-0.0006}
+        shadow-normalBias={0.05}
+        shadow-radius={3}
+      >
+        <orthographicCamera attach="shadow-camera" args={[-loa * 0.56, loa * 0.56, 16, -16, 1, 200]} />
+      </directionalLight>
       {/* Luce di lettura dal lato camera: è un'aula di studio, non una ripresa notturna. */}
       <directionalLight ref={reading} position={[-30, 10, 60]} intensity={0.35} color={new THREE.Color(0.7, 0.8, 0.85)} />
+      <WaterDome above={() => above.current} />
       <Particles loa={loa} count={quality === "alta" ? 5000 : 1800} depth={depth} above={() => above.current} />
       <GodRays depth={depth} loa={loa} above={() => above.current} />
       {sea && <Sky above={() => above.current} />}
       {sea && <SeaSurface depth={depth} water={water} density={() => waterDensity.current} loa={loa} beam={beam} pitch={pitch} halfHeight={halfHeight} oil={oil} />}
     </>
+  );
+}
+
+/** Sfondo sott'acqua: più chiaro verso l'alto, più cupo verso il fondo, bagliore verso il sole. */
+function WaterDome({ above }: { above: () => boolean }) {
+  const look = useLook();
+  const ref = useRef<THREE.Mesh>(null);
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        depthTest: false,
+        uniforms: { ...look },
+        vertexShader: "varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }",
+        fragmentShader: /* glsl */ `
+          ${LOOK_GLSL}
+          varying vec3 vD;
+          void main() {
+            vec3 d = normalize( vD );
+            vec3 c = lkWaterDir( d );
+            c += uWaterCol * 0.55 * pow( max( dot( d, normalize( vec3( 0.12, 0.95, 0.3 ) ) ), 0.0 ), 3.0 );
+            // Una punta di grana: senza, il gradiente si vede a bande.
+            c += ( lkHash( vec3( gl_FragCoord.xy, 1.0 ) ) - 0.5 ) * 0.006;
+            gl_FragColor = vec4( c, 1.0 );
+          }`,
+      }),
+    [look],
+  );
+  useFrame(({ camera }) => {
+    const m = ref.current;
+    if (!m) return;
+    m.visible = !above();
+    m.position.copy(camera.position);
+  });
+  return (
+    <mesh ref={ref} material={material} frustumCulled={false} renderOrder={-101}>
+      <sphereGeometry args={[400, 32, 24]} />
+    </mesh>
   );
 }
 
