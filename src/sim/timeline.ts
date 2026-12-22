@@ -241,3 +241,16 @@ export function floodFraction(result: SimResult, tl: Timeline, t: number) {
   }
   return s[s.length - 1].trapped;
 }
+
+/**
+ * Istante di `next` che corrisponde a `d` in `prev`: stessa fase, stessa frazione. Se la fase
+ * non c'è più (per esempio il battello non imbarca più acqua) si va alla fine; se si era
+ * alla fine, si resta alla fine.
+ */
+export function samePhase(prev: Timeline, next: Timeline, d: number) {
+  if (d >= prev.duration - 1e-3) return next.duration;
+  const s = segmentAt(prev, d);
+  const m = next.segments.find((x) => x.id === s.id);
+  if (!m) return next.duration;
+  return m.d0 + ((d - s.d0) / Math.max(1e-6, s.d1 - s.d0)) * (m.d1 - m.d0);
+}

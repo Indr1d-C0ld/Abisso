@@ -23,7 +23,7 @@ const shoot = async (name, viewport, steps = []) => {
   await page.goto(url);
   await page.waitForTimeout(5000);
   for (const label of steps) {
-    await page.getByRole("button", { name: label, exact: true }).first().click();
+    await page.locator("button").getByText(label, { exact: true }).first().click();
     await page.waitForTimeout(1500);
   }
   await page.screenshot({ path: `${out}/${name}.png` });
@@ -34,8 +34,10 @@ const pc = { width: 1440, height: 900 };
 // Viste indipendenti: si aprono insieme.
 await Promise.all([
   shoot("studio", pc),
-  shoot("interni", pc, ["Struttura interna"]),
-  shoot("atlantico", pc, ["Atlantico"]),
+  shoot("controllo", pc, ["Controllo"]),
+  shoot("danni", pc, ["Danni"]),
+  shoot("fisica", pc, ["Fisica"]),
+  shoot("fonti", pc, ["Fonti"]),
   shoot("archivio", pc, ["Archivio"]),
   shoot("casi", pc, ["Casi"]),
   shoot("mobile", { width: 390, height: 844 }),

@@ -21,6 +21,10 @@ type PlayerState = {
   setDuration: (duration: number) => void;
   seek: (t: number) => void;
   toggle: () => void;
+  /** Avanti o indietro di `dt` secondi a schermo, in pausa. */
+  nudge: (dt: number) => void;
+  /** Cambia durata e posizione senza far ripartire né fermare la riproduzione. */
+  retime: (t: number, duration: number) => void;
   tick: (dt: number) => void;
 };
 
@@ -41,7 +45,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   duration: 1,
   playing: false,
   pinned: pinnedFromUrl(),
-  guided: false,
+  // La prima ricostruzione si apre con la regia; con ?t= la vista resta ferma.
+  guided: pinnedFromUrl() === null,
   setGuided: (guided) => set({ guided }),
   restart: (duration) => {
     const pinned = get().pinned;
@@ -58,6 +63,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   },
   setDuration: (duration) => set({ duration, t: Math.min(get().t, duration) }),
   seek: (t) => set({ t: Math.min(Math.max(0, t), get().duration), playing: false }),
+  nudge: (dt) => get().seek(get().t + dt),
+  retime: (t, duration) => set({ duration, t: Math.min(Math.max(0, t), duration) }),
   toggle: () => {
     const { playing, t, duration } = get();
     if (!playing && t >= duration - 1e-3) set({ t: 0, playing: true });

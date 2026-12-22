@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { boatById } from "@/data/boats";
 import type { SimInput } from "@/data/types";
 import { n, type SimResult } from "@/sim/model";
+import { fateOf } from "@/sim/fate";
 import { buildTimeline } from "@/sim/timeline";
 import { BULKHEADS, bulkheadPeaks, bulkheadsOf } from "@/sim/bulkheads";
 import { dragLength, fragmentsOf, settleSpeed, STEEL, WOOD } from "@/sim/debris";
@@ -12,7 +13,6 @@ import {
   IMPLOSION_S,
   OIL_DROPLET_M,
   OIL_RISE_MPS,
-  hydroAt,
   oilRiseS,
 } from "@/sim/hydrostatics";
 
@@ -21,7 +21,6 @@ export function ConsequencesRead({ input, result }: { input: SimInput; result: S
   const boat = boatById(input.boatId);
   const tl = useMemo(() => buildTimeline(input, result), [input, result]);
   const h = tl.hydro;
-  const end = hydroAt(h, h.t0 + h.span);
   const peak = h.samples.reduce((m, s) => (Math.abs(s.pitch) > Math.abs(m.pitch) ? s : m), h.samples[0]);
   const deg = (peak.pitch * 180) / Math.PI;
   const cap = blowCapacityT(boat, input.axisDepth);
@@ -35,13 +34,7 @@ export function ConsequencesRead({ input, result }: { input: SimInput; result: S
   const over = loaded.filter((x) => x.l.state === "oltre");
   const frags = useMemo(() => fragmentsOf(boat, result), [boat, result]);
   const woodN = frags.filter((f) => f.material.id === "legno").length;
-  let fate: string;
-  if (h.already) fate = `L'asse è già oltre la quota di collasso del modello (${n(boat.collapseM, 0)} m): il Druckkörper cede subito.`;
-  else if (result.flood.dry) fate = "Nessuna via d'acqua strutturale: il battello non imbarca acqua e resta in assetto.";
-  else if (h.tCollapse !== null)
-    fate = `Il peso supera ciò che l'aria può recuperare: il battello scende e passa la quota di collasso (${n(boat.collapseM, 0)} m) dopo ${n(h.tCollapse, 0)} s.`;
-  else if (h.tSurface !== null) fate = `L'aria compressa basta: il battello emerge dopo ${n(h.tSurface, 0)} s, appesantito di ${n(end.waterT, 0)} t d'acqua.`;
-  else fate = `L'equipaggio compensa con l'aria e resta a quota: ${n(end.waterT, 0)} t d'acqua dopo ${n(h.span / 60, 0)} min.`;
+  const fate = fateOf(input, result, tl).long;
   return (
     <div className="paper">
       <h3>Conseguenze</h3>

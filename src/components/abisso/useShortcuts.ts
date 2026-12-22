@@ -1,0 +1,90 @@
+import { useEffect } from "react";
+import { usePlayer } from "@/render/player";
+import { CAM_LABEL, useAbisso } from "@/state/store";
+
+type Cam = keyof typeof CAM_LABEL;
+
+/** Tasti dello Studio, nell'ordine in cui li mostra l'aiuto. */
+export const SHORTCUTS: { keys: string; what: string }[] = [
+  { keys: "Spazio", what: "Avvia o ferma la ricostruzione" },
+  { keys: "← →", what: "Indietro o avanti di mezzo secondo" },
+  { keys: "Maiusc + ← →", what: "Un fotogramma alla volta" },
+  { keys: "Inizio, Fine", what: "All'inizio o alla fine" },
+  { keys: "1 – 6", what: `Camere: ${Object.values(CAM_LABEL).join(", ")}` },
+  { keys: "R", what: "Regia: la camera segue le fasi" },
+  { keys: "A", what: "Resa Atlantico o Controllo" },
+  { keys: "I", what: "Struttura interna" },
+  { keys: "S", what: "Soglie di danno" },
+  { keys: "L", what: "Legenda" },
+  { keys: "H", what: "Nascondi o mostra i pannelli sulla scena" },
+  { keys: "F", what: "Schermo intero" },
+  { keys: "?", what: "Questo elenco" },
+];
+
+export function toggleFullscreen() {
+  const el = document.querySelector(".viewport");
+  if (document.fullscreenElement) void document.exitFullscreen();
+  else void el?.requestFullscreen?.().catch(() => {});
+}
+
+/**
+ * Scorciatoie da tastiera, attive solo nello Studio. Non rubano i tasti a chi scrive in un
+ * campo, le frecce a un cursore, lo spazio a un pulsante raggiunto con Tab. Dopo un clic del
+ * mouse invece il pulsante perde il fuoco, così lo spazio torna alla riproduzione.
+ */
+export function useShortcuts(active: boolean, help: () => void) {
+  useEffect(() => {
+    if (!active) return;
+    const cams = Object.keys(CAM_LABEL) as Cam[];
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      if (document.querySelector("dialog[open]")) return;
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      const range = el instanceof HTMLInputElement && el.type === "range";
+      if (el?.closest("select, textarea, [contenteditable]") || (el instanceof HTMLInputElement && !range && el.type !== "checkbox")) return;
+      const moves = e.key.startsWith("Arrow") || e.key === "Home" || e.key === "End" || e.key.startsWith("Page");
+      if (moves && (range || el?.closest("[role=tablist], .scroll-col"))) return;
+      if (e.key === " " && el?.closest("button, summary, a, input[type=checkbox]")) return;
+      const app = useAbisso.getState();
+      const player = usePlayer.getState();
+      const step = e.shiftKey ? 1 / 30 : 0.5;
+      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      const act: Record<string, () => void> = {
+        " ": player.toggle,
+        ArrowLeft: () => player.nudge(-step),
+        ArrowRight: () => player.nudge(step),
+        Home: () => player.seek(0),
+        End: () => player.seek(player.duration),
+        r: () => player.setGuided(!player.guided),
+        a: () => app.setFinish(app.finish === "atlantico" ? "controllo" : "atlantico"),
+        i: () => app.toggle("interior"),
+        s: () => app.toggle("spheres"),
+        l: () => app.toggle("legend"),
+        h: () => app.toggle("panels"),
+        f: toggleFullscreen,
+        "?": help,
+      };
+      const cam = cams[Number(k) - 1];
+      const run =
+        cam !== undefined
+          ? () => {
+              player.setGuided(false);
+              app.setCam(cam);
+            }
+          : act[k];
+      if (!run || (e.repeat && !moves)) return;
+      e.preventDefault();
+      run();
+    };
+    const onClick = (e: MouseEvent) => {
+      // `detail` vale 0 quando il clic viene dalla tastiera.
+      if (e.detail > 0 && e.target instanceof Element) (e.target.closest("button, .timeline input") as HTMLElement | null)?.blur();
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("click", onClick);
+    };
+  }, [active, help]);
+}

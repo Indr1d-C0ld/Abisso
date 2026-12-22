@@ -26,7 +26,7 @@ p.on("pageerror", (e) => errs.push(e.message));
 await p.goto(url);
 await p.waitForTimeout(4000);
 const click = (name) => p.getByRole("button", { name, exact: true }).first().click();
-if (process.env.FINISH) await click(process.env.FINISH);
+await click(process.env.FINISH ?? "Controllo");
 if (process.env.CAM) await click(process.env.CAM);
 for (const preset of presets) {
   if (preset !== "-") await click(preset);

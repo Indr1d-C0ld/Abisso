@@ -181,6 +181,11 @@ ridisegnare React; raggi, cupola di spruzzo, nafta e detriti rifatti; regia che 
 nei casi poco profondi e chiude a pelo d'acqua; barra del tempo a voci separate; video
 esportato fotogramma per fotogramma (WebCodecs) con durata e indice; anteprima social.
 
+Interfaccia, stesso giorno: report con sintesi fissa e quattro schede (le sezioni chiuse non
+si montano), comandi divisi fra colpo (a sinistra) e vista (sulla scena), schermo intero,
+pannelli nascondibili, tastiera, apertura in Atlantico con la regia. `App.tsx` diviso in
+`Controls`, `Viewport`, `Report`; la sorte del battello si calcola in un posto solo (`fate.ts`).
+
 ## 5. Ordine proposto
 
 **Fase 0 e Fase 1 insieme** (sono la priorità dichiarata: resa dei battelli e danno

@@ -35,9 +35,11 @@ type Cam = "quarter" | "beam" | "bow" | "stern" | "top" | "keel";
 export type Finish = "controllo" | "atlantico";
 export type Quality = "alta" | "media";
 
-type View = { skin: boolean; sea: boolean; quality: Quality };
+export type ReportTab = "esito" | "danni" | "fisica" | "fonti";
+
+type View = { skin: boolean; sea: boolean; quality: Quality; finish: Finish; legend: boolean };
 const VIEW_KEY = "abisso.view.v1";
-const DEFAULT_VIEW: View = { skin: true, sea: true, quality: "alta" };
+const DEFAULT_VIEW: View = { skin: true, sea: true, quality: "alta", finish: "atlantico", legend: true };
 
 function loadView(): View {
   if (typeof window === "undefined") return DEFAULT_VIEW;
@@ -48,15 +50,17 @@ function loadView(): View {
       skin: o.skin !== false,
       sea: o.sea !== false,
       quality: o.quality === "media" ? "media" : "alta",
+      finish: o.finish === "controllo" ? "controllo" : "atlantico",
+      legend: o.legend !== false,
     };
   } catch {
     return DEFAULT_VIEW;
   }
 }
 
-function saveView(v: View) {
+function saveView({ skin, sea, quality, finish, legend }: View) {
   try {
-    localStorage.setItem(VIEW_KEY, JSON.stringify(v));
+    localStorage.setItem(VIEW_KEY, JSON.stringify({ skin, sea, quality, finish, legend }));
   } catch {
     /* ignore */
   }
@@ -134,6 +138,10 @@ type State = {
   /** Superficie del mare nella resa Atlantico. */
   sea: boolean;
   quality: Quality;
+  legend: boolean;
+  /** Pannelli sopra la scena: spenti, resta solo l'immagine. */
+  panels: boolean;
+  reportTab: ReportTab;
   probe: HullProbe | null;
   selected: string | null;
   cases: SavedCase[];
@@ -146,7 +154,8 @@ type State = {
   setCam: (c: Cam) => void;
   setFinish: (f: Finish) => void;
   setProbe: (p: HullProbe | null) => void;
-  toggle: (k: "xray" | "cut" | "spheres" | "interior" | "skin" | "sea") => void;
+  toggle: (k: "xray" | "cut" | "spheres" | "interior" | "skin" | "sea" | "legend" | "panels") => void;
+  setReportTab: (t: ReportTab) => void;
   setQuality: (q: Quality) => void;
   select: (id: string | null) => void;
   saveCase: (title: string, outcome: string) => void;
@@ -154,6 +163,8 @@ type State = {
   loadCase: (id: string) => void;
   loadEvent: (id: string) => void;
 };
+
+const LIVE_KEYS = new Set(["axisDepth", "burstDepth", "missX", "missZ", "spacing", "heading", "speedKn", "armWindow"]);
 
 export const useAbisso = create<State>((set, get) => ({
   tab: "studio",
@@ -165,8 +176,9 @@ export const useAbisso = create<State>((set, get) => ({
   interior: false,
   spheres: false,
   cam: "quarter",
-  finish: "controllo",
   ...DEFAULT_VIEW,
+  panels: true,
+  reportTab: "esito",
   probe: null,
   selected: null,
   cases: [],
@@ -181,30 +193,37 @@ export const useAbisso = create<State>((set, get) => ({
     } catch {
       /* ignore quota */
     }
-    set({ input, shot: get().shot + 1, probe: null });
+    // Spostare un cursore non fa ripartire la ricostruzione: si resta nel punto che si sta
+    // guardando e il danno cambia lì. Battello, arma, schema e colpi pronti ripartono.
+    const keep = Object.keys(p).every((k) => LIVE_KEYS.has(k));
+    set({ input, shot: keep ? get().shot : get().shot + 1, probe: null });
   },
   boom: () => set({ shot: get().shot + 1 }),
   setCam: (cam) => set({ cam }),
-  setFinish: (finish) => set({ finish }),
-  setProbe: (probe) => set({ probe, selected: probe ? probe.compId : null }),
+  setFinish: (finish) => {
+    set({ finish });
+    saveView(get());
+  },
+  setReportTab: (reportTab) => set({ reportTab }),
+  // Chi indica un punto dello scafo vuole il suo danno.
+  setProbe: (probe) => set(probe ? { probe, selected: probe.compId, reportTab: "danni" } : { probe, selected: null }),
   toggle: (k) => {
     if (k === "xray") set({ xray: !get().xray });
     if (k === "cut") set({ cut: !get().cut });
     if (k === "spheres") set({ spheres: !get().spheres });
-    if (k === "skin" || k === "sea") {
+    if (k === "panels") set({ panels: !get().panels });
+    if (k === "skin" || k === "sea" || k === "legend") {
       set({ [k]: !get()[k] } as Pick<State, typeof k>);
-      const { skin, sea, quality } = get();
-      saveView({ skin, sea, quality });
+      saveView(get());
     }
     if (k === "interior") {
       const interior = !get().interior;
-      set(interior ? { interior, cut: true, xray: true } : { interior });
+      set({ interior, cut: interior, xray: interior });
     }
   },
   setQuality: (quality) => {
     set({ quality });
-    const { skin, sea } = get();
-    saveView({ skin, sea, quality });
+    saveView(get());
   },
   select: (selected) => set({ selected }),
   saveCase: (title, outcome) => {
@@ -261,7 +280,7 @@ export const useAbisso = create<State>((set, get) => ({
       } catch {
         /* ignore quota */
       }
-      set({ input, eventId: id, tab: "studio", shot: get().shot + 1, probe: null, mobile: "model" });
+      set({ input, eventId: id, tab: "studio", reportTab: "esito", shot: get().shot + 1, probe: null, mobile: "model" });
       return;
     }
     const input = sanitize({ ...DEFAULT_INPUT, ...found.setup });
@@ -270,7 +289,7 @@ export const useAbisso = create<State>((set, get) => ({
     } catch {
       /* ignore quota */
     }
-    set({ input, eventId: id, tab: "studio", shot: get().shot + 1, probe: null, mobile: "model" });
+    set({ input, eventId: id, tab: "studio", reportTab: "esito", shot: get().shot + 1, probe: null, mobile: "model" });
   },
 }));
 

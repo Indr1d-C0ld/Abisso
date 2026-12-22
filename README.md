@@ -25,6 +25,10 @@ documentato resta sempre separato da ciò che è ipotesi.
 - **Mostra il danno sullo scafo**: ammaccature, lamiera che rientra fra le ordinate,
   squarci a petali, detriti che affondano o risalgono, acqua nei locali, carico sulle
   paratie, cloro nelle batterie, nafta in superficie.
+- **Riassume** il colpo in testa al report (distanza, raggio di rottura, locali allagati, acqua,
+  assetto, sorte) e tiene il dettaglio in quattro schede: *Esito*, *Danni*, *Fisica*, *Fonti*.
+- **Risponde mentre si prova**: spostando un cursore la ricostruzione resta nel punto che si
+  sta guardando e il danno cambia lì.
 - **Confronta** due casi affiancati con la stessa camera e la stessa barra del tempo.
 - **Ricostruisce casi storici** (U-99, U-110, U-175, U-202, U-505, U-736) con camera
   guidata e, fase per fase, una riga *Documentato* e una riga *Ipotesi*.
@@ -32,11 +36,27 @@ documentato resta sempre separato da ciò che è ipotesi.
   chiazza di nafta che smorza le increspature.
 - **Esporta** immagini PNG e video WebM a 30 fotogrammi al secondo, tutto nel browser.
 
+## Interfaccia
+
+![Lo Studio: comandi, ricostruzione e report](docs/img/interfaccia.jpg)
+
+A sinistra il colpo, al centro la ricostruzione con i comandi della vista, a destra il report.
+
+| Tasto | Effetto |
+|---|---|
+| `Spazio` | avvia o ferma la ricostruzione |
+| `←` `→` | mezzo secondo indietro o avanti; con `Maiusc` un fotogramma |
+| `Inizio` `Fine` | all'inizio o alla fine |
+| `1`–`6`, `R` | camere fisse, regia |
+| `A`, `I`, `S`, `L` | resa, struttura interna, soglie di danno, legenda |
+| `H`, `F` | nasconde i pannelli, schermo intero |
+| `?` | elenco completo |
+
 ## Galleria
 
 | | |
 |---|---|
-| ![Resa Atlantico](docs/img/studio-atlantico.jpg) | ![Soglie di danno](docs/img/soglie.png) |
+| ![Resa Atlantico](docs/img/studio-atlantico.jpg) | ![Soglie di danno](docs/img/soglie.jpg) |
 | Resa *Atlantico*: acqua, luce e particelle cambiano con la quota. | *Soglie di danno*: rottura, allagamento, falle e scossa attorno alla carica. |
 | ![Allagamento](docs/img/allagamento.jpg) | ![Implosione](docs/img/implosione.jpg) |
 | Acqua nei locali con il pelo libero orizzontale, battello a 59° di assetto. | Oltre la quota di collasso: sezioni schiacciate fra le campate e nube d'aria. |
@@ -67,7 +87,7 @@ Serve Node.js 22 o successivo.
 ```bash
 npm install
 npm run dev        # http://localhost:8080
-npm test           # 71 test: calibrazione, catalogo, fisica, casi storici, video
+npm test           # 75 test: calibrazione, catalogo, fisica, casi storici, video, interfaccia
 npm run build      # controllo dei tipi + sito statico in dist/
 npm run smoke      # screenshot headless (richiede `npm run preview` attivo)
 ```
@@ -120,9 +140,10 @@ Le fonti complete, con pagine e collegamenti, sono in:
 | `src/sim/response.ts` | Getto della bolla, cicli, frusta dello scafo, effetti in superficie |
 | `src/sim/plate.ts` | Lamiera fra le ordinate, numero di danno, petali |
 | `src/sim/hydrostatics.ts` | Peso, assetto, soffiatura, caduta, emersione, implosione |
+| `src/sim/fate.ts` | Sorte ricostruita e motivi del verdetto, in parole |
 | `src/sim/shape.ts` | Geometria parametrica degli scafi per famiglia |
 | `src/render/` | Shader del danno, mare e cielo, post-processing, effetti, esportazione (`webm.ts` scrive il contenitore) |
-| `src/components/abisso/` | Interfaccia: pannelli, scena (React Three Fiber), archivio, metodo |
+| `src/components/abisso/` | Interfaccia: `Controls`, `Viewport`, `Report`, scena (React Three Fiber), casi, archivio, metodo |
 | `src/data/` | Battelli, ordigni, eventi storici, batterie, struttura interna |
 | `public/models/` | Modelli 3D in formato GLB, con provenienza in `README.md` |
 | `public/archive/` | Tavole e fotografie d'archivio di dominio pubblico |

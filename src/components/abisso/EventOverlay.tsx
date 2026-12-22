@@ -1,19 +1,10 @@
 import { useMemo } from "react";
 import type { HistEvent } from "@/data/events";
 import type { SimInput } from "@/data/types";
-import { n, type SimResult } from "@/sim/model";
+import { fateOf } from "@/sim/fate";
+import type { SimResult } from "@/sim/model";
 import { buildTimeline, segmentAt } from "@/sim/timeline";
 import { usePlayer } from "@/render/player";
-
-/** Sorte del battello secondo il modello, in una riga. */
-function modelFate(input: SimInput, result: SimResult) {
-  const h = buildTimeline(input, result).hydro;
-  if (h.already) return "oltre la quota di collasso prima dello scoppio";
-  if (result.flood.dry) return "nessuna via d'acqua: resta a quota";
-  if (h.tCollapse !== null) return `affonda e supera la quota di collasso dopo ${n(h.tCollapse, 0)} s`;
-  if (h.tSurface !== null) return `emerge dopo ${n(h.tSurface / 60, 1)} min`;
-  return "compensa con l'aria e resta a quota";
-}
 
 /**
  * Ricostruzione di un caso storico (Fase 6): per la fase in corso, che cosa dicono le
@@ -37,7 +28,7 @@ export function EventOverlay({ event, input, result }: { event: HistEvent; input
             <b>Storia</b> {event.result}
           </p>
           <p data-kind="hyp">
-            <b>Modello</b> {result.outcomeLabel}: {modelFate(input, result)}.
+            <b>Modello</b> {result.outcomeLabel}: {fateOf(input, result, tl).line}.
           </p>
         </>
       ) : (

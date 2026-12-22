@@ -25,7 +25,7 @@ import { FRAME_SPACING, petalCount, plateResponse } from "@/sim/plate";
 import { responseReport, type ResponseReport } from "@/sim/response";
 import { arrivalFn } from "@/render/effects/arrival";
 import { usePlayer } from "@/render/player";
-import { buildTimeline, displayToReal, type Timeline } from "@/sim/timeline";
+import { buildTimeline, displayToReal, samePhase, type Timeline } from "@/sim/timeline";
 import { Atlantic } from "@/render/water/Atlantic";
 import { PostFX } from "@/render/PostFX";
 
@@ -531,6 +531,7 @@ function Hull({
   report,
   onHit,
   onFocus,
+  children,
 }: {
   boatId: string;
   era: SimInput["era"];
@@ -548,8 +549,10 @@ function Hull({
   onFocus: (x: number, y: number, z: number) => void;
   timeline: Timeline;
   report: ResponseReport;
+  children?: ReactNode;
 }) {
   const outer = useMemo(() => buildOuter(boatId), [boatId]);
+  const intact = useMemo(() => buildOuter(boatId), [boatId]);
   const ph = useMemo(() => buildPh(boatId), [boatId]);
   const plate = useMemo(() => plateTexture(finish), [finish]);
   const damage = useMemo(() => createDamageUniforms(), []);
@@ -557,10 +560,11 @@ function Hull({
   useEffect(() => {
     return () => {
       outer.dispose();
+      intact.dispose();
       ph.dispose();
       plate?.dispose();
     };
-  }, [outer, ph, plate]);
+  }, [outer, intact, ph, plate]);
   useLayoutEffect(() => {
     const boatNow = boatById(boatId);
     const plates = new Map(result.charges.filter((c) => c.yield === "full").map((c) => [c.id, plateResponse(boatNow, c)]));
@@ -670,9 +674,9 @@ function Hull({
         onFocus(e.point.x, e.point.y, e.point.z);
       }}
     >
-      <mesh geometry={outer} dispose={null}>
-        {/* In attesa del modello 3D lo scafo di calcolo fa da sagoma: grigio, perché i suoi
-            colori mostrano il danno finale e qui lo scoppio deve ancora avvenire. */}
+      <mesh geometry={wantSkin ? intact : outer} dispose={null}>
+        {/* In attesa del modello 3D lo scafo di calcolo fa da sagoma, grigia e intatta: lo
+            scoppio deve ancora avvenire. Poi resta, invisibile, per leggere i clic. */}
         <meshStandardMaterial
           key={wantSkin ? "sagoma" : "calcolo"}
           map={plate}
@@ -688,7 +692,7 @@ function Hull({
           visible={!showSkin}
         />
       </mesh>
-      {(ghost || cut || (open && !showSkin)) && (
+      {(ghost || cut || (open && !wantSkin)) && (
         <mesh geometry={ph} dispose={null}>
           <meshStandardMaterial
             color="#c5ccc6"
@@ -715,6 +719,7 @@ function Hull({
       <HullConsequences result={result} timeline={timeline} wounds={petalWounds} loa={boat.loa} />
       {!showSkin && <Casing boatId={boat.id} finish={finish} planes={planes} />}
       {!showSkin && <Fittings boatId={boat.id} era={era} charges={result.charges} eraCut={planes} />}
+      {children}
     </group>
   );
 }
@@ -1149,8 +1154,17 @@ function Stage({
   const oil = useMemo(() => oilSpread(result, timeline), [result, timeline]);
   const report = useMemo(() => responseReport(boat, input, result), [boat, input, result]);
   // Ogni nuovo colpo (o "Ripeti lo scoppio") riparte dall'inizio.
+  // Con lo stesso colpo e una linea del tempo nuova (un cursore mosso) si resta alla stessa
+  // frazione della stessa fase.
+  const last = useRef<{ timeline: Timeline; shot: number } | null>(null);
   useEffect(() => {
-    if (!follow) usePlayer.getState().restart(Math.max(timeline.duration, minDuration));
+    if (follow) return;
+    const prev = last.current;
+    last.current = { timeline, shot };
+    const player = usePlayer.getState();
+    const duration = Math.max(timeline.duration, minDuration);
+    if (!prev || prev.shot !== shot) player.restart(duration);
+    else player.retime(samePhase(prev.timeline, timeline, player.t), duration);
   }, [timeline, shot, follow, minDuration]);
   const hit = useMemo(() => {
     const live = result.charges.filter((c) => c.yield === "full").sort((a, b) => a.slantPh - b.slantPh)[0];
@@ -1192,7 +1206,25 @@ function Stage({
       {!follow && <CameraRig cam={cam} loa={boat.loa} focus={focus} />}
       {!follow && <GuidedCamera timeline={timeline} loa={boat.loa} />}
       <CameraShare follow={follow} />
-      <Hull boatId={boat.id} era={input.era} finish={finish} result={result} xray={xray} cut={cut} interior={interior} skin={skin} afloat={atlantic && sea} timeline={timeline} report={report} onHit={onHit} onFocus={(x, y, z) => setFocus((f) => ({ x, y, z, n: (f?.n ?? 0) + 1 }))} />
+      <Hull boatId={boat.id} era={input.era} finish={finish} result={result} xray={xray} cut={cut} interior={interior} skin={skin} afloat={atlantic && sea} timeline={timeline} report={report} onHit={onHit} onFocus={(x, y, z) => setFocus((f) => ({ x, y, z, n: (f?.n ?? 0) + 1 }))}>
+        {/* Dentro lo scafo: anelli e punto letto seguono assetto e beccheggio. */}
+        {sel && (
+          <group>
+            {[sel.x0, sel.x1].map((x) => (
+              <mesh key={x} position={[x, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                <torusGeometry args={[ring(x), 0.07, 8, 40]} />
+                <meshBasicMaterial color="#c6a15a" />
+              </mesh>
+            ))}
+          </group>
+        )}
+        {probe && (
+          <mesh position={[probe.x, probe.y, probe.z]}>
+            <sphereGeometry args={[0.28, 12, 10]} />
+            <meshBasicMaterial color="#c6a15a" />
+          </mesh>
+        )}
+      </Hull>
       {!follow && <PlayerClock />}
       <Charges timeline={timeline} result={result} weaponId={input.weaponId} spheres={spheres} />
       <Flashes timeline={timeline} />
@@ -1201,22 +1233,6 @@ function Stage({
       <Jets timeline={timeline} report={report} />
       <Debris boat={boat} result={result} timeline={timeline} depth0={input.axisDepth} />
       {atlantic && sea && <SurfaceDome timeline={timeline} report={report} surfaceY={timeline.surfaceY} />}
-      {sel && (
-        <group>
-          {[sel.x0, sel.x1].map((x) => (
-            <mesh key={x} position={[x, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[ring(x), 0.07, 8, 40]} />
-              <meshBasicMaterial color="#c6a15a" />
-            </mesh>
-          ))}
-        </group>
-      )}
-      {probe && (
-        <mesh position={[probe.x, probe.y, probe.z]}>
-          <sphereGeometry args={[0.28, 12, 10]} />
-          <meshBasicMaterial color="#c6a15a" />
-        </mesh>
-      )}
       {!atlantic && (
         <group ref={floor}>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -mid.ry - 1.4, 0]}>
