@@ -1,3 +1,4 @@
+import { L } from "@/i18n/lang";
 import { useMemo } from "react";
 import type { HistEvent } from "@/data/events";
 import type { SimInput } from "@/data/types";
@@ -25,19 +26,19 @@ export function EventOverlay({ event, input, result }: { event: HistEvent; input
       {ended ? (
         <>
           <p data-kind="doc">
-            <b>Storia</b> {event.result}
+            <b>{L("Storia", "History")}</b> {event.result}
           </p>
           <p data-kind="hyp">
-            <b>Modello</b> {result.outcomeLabel}: {fateOf(input, result, tl).line}.
+            <b>{L("Modello", "Model")}</b> {result.outcomeLabel}: {fateOf(input, result, tl).line}.
           </p>
         </>
       ) : (
         <>
           <p data-kind="doc">
-            <b>Documentato</b> {beat?.doc ?? "Nessuna fonte descrive questa fase."}
+            <b>{L("Documentato", "Documented")}</b> {beat?.doc ?? L("Nessuna fonte descrive questa fase.", "No source describes this phase.")}
           </p>
           <p data-kind="hyp">
-            <b>Ipotesi</b> {beat?.hyp ?? "Tutto ciò che si vede qui è calcolo del modello."}
+            <b>{L("Ipotesi", "Assumption")}</b> {beat?.hyp ?? L("Tutto ciò che si vede qui è calcolo del modello.", "Everything you see here is calculated by the model.")}
           </p>
         </>
       )}

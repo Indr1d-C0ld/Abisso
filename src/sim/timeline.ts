@@ -1,3 +1,4 @@
+import { L } from "@/i18n/lang";
 import type { SimInput } from "@/data/types";
 import { weaponById } from "@/data/weapons";
 import { SOUND_MPS, type SimResult } from "@/sim/model";
@@ -143,13 +144,13 @@ function compose(input: SimInput, result: SimResult): Timeline {
     segments.push({ id, label, t0, t1, d0: d, d1: d + screen });
     d += screen;
   };
-  push("discesa", air ? "Attacco" : "Discesa", 0, tFirst, air ? AIR_SCREEN_S : Math.min(SCREEN.discesa, Math.max(3, tFirst)));
+  push("discesa", air ? L("Attacco", "Attack") : L("Discesa", "Descent"), 0, tFirst, air ? AIR_SCREEN_S : Math.min(SCREEN.discesa, Math.max(3, tFirst)));
   if (bursts.some((t) => t.yield === "full")) {
-    push("onda", "Onda d'urto", tFirst, tWave, SCREEN.onda);
-    push("bolla", air ? "Bolla e colonne" : "Bolla", tWave, tBubbleEnd, SCREEN.bolla);
+    push("onda", L("Onda d'urto", "Shock wave"), tFirst, tWave, SCREEN.onda);
+    push("bolla", air ? L("Bolla e colonne", "Bubble and columns") : L("Bolla", "Bubble"), tWave, tBubbleEnd, SCREEN.bolla);
   } else {
     // Solo urti meccanici o colpi a vuoto: un breve tratto dopo l'ultimo arrivo.
-    push("bolla", "Dopo l'urto", tFirst, tLast + 1.5, 3);
+    push("bolla", L("Dopo l'urto", "After the impact"), tFirst, tLast + 1.5, 3);
   }
   const boat = boatById(input.boatId);
   const tAfter = segments[segments.length - 1].t1;
@@ -157,11 +158,11 @@ function compose(input: SimInput, result: SimResult): Timeline {
   // L'allagamento finisce prima se il battello emerge o supera la quota di collasso.
   const hydro = hydroTrack(boat, result, input.axisDepth, tAfter, worst * 60, input);
   if (!result.flood.dry && hydro.span > 0) {
-    push("allagamento", "Allagamento", tAfter, tAfter + hydro.span, SCREEN.allagamento);
+    push("allagamento", L("Allagamento", "Flooding"), tAfter, tAfter + hydro.span, SCREEN.allagamento);
   }
   if (hydro.tCollapse !== null) {
     const t0 = hydro.t0 + hydro.tCollapse;
-    push("implosione", "Implosione", t0, t0 + IMPLOSION_S + IMPLOSION_BUBBLE_S * 1.3, SCREEN.implosione);
+    push("implosione", L("Implosione", "Implosion"), t0, t0 + IMPLOSION_S + IMPLOSION_BUBBLE_S * 1.3, SCREEN.implosione);
   }
   return { segments, duration: d, tracks, tBubbleEnd, surfaceY, hydro };
 }

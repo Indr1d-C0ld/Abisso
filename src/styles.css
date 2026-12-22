@@ -764,6 +764,11 @@ details.adv summary {
   line-height: 1.5;
 }
 
+.workspace:not(.studio) .webgl-fallback {
+  position: static;
+  margin: 1.5rem 0;
+}
+
 .gallery {
   margin: 1.5rem 0;
 }
@@ -867,6 +872,7 @@ table.compare tr[data-diff="true"] td { background: rgba(181, 82, 58, 0.14); }
 .group > .ghost { justify-self: start; }
 .ghost { min-height: 32px; padding: 0.2rem 0.65rem; font-size: 0.86rem; }
 .nav button { padding: 0.25rem 0.75rem; font-size: 0.92rem; }
+.nav .lang { align-self: center; padding: 0.25rem 0.2rem 0.25rem 0.6rem; font-size: 0.88rem; color: var(--color-brass); }
 
 .seg {
   display: flex;

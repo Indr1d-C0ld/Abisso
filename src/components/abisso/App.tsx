@@ -1,4 +1,5 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { EN, L } from "@/i18n/lang";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Controls } from "@/components/abisso/Controls";
 import { Archive, Method } from "@/components/abisso/Dossier";
 import { EventLibrary } from "@/components/abisso/Events";
@@ -13,13 +14,14 @@ import { weaponById } from "@/data/weapons";
 import { usePlayer } from "@/render/player";
 import { evaluate, n, type SimResult } from "@/sim/model";
 import { buildTimeline, displayToReal, segmentAt } from "@/sim/timeline";
+import { encodeCase } from "@/state/link";
 import { useAbisso } from "@/state/store";
 
 const TABS = [
   { id: "studio", label: "Studio" },
-  { id: "casi", label: "Casi" },
-  { id: "archivio", label: "Archivio" },
-  { id: "metodo", label: "Metodo" },
+  { id: "casi", label: L("Casi", "Cases") },
+  { id: "archivio", label: L("Archivio", "Archive") },
+  { id: "metodo", label: L("Metodo", "Method") },
 ] as const;
 
 type Computed = { ok: true; input: SimInput; data: SimResult } | { ok: false; error: string };
@@ -28,7 +30,7 @@ function compute(input: SimInput): Computed {
   try {
     return { ok: true, input, data: evaluate(input) };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : "Errore di calcolo" };
+    return { ok: false, error: e instanceof Error ? e.message : L("Errore di calcolo", "Calculation error") };
   }
 }
 
@@ -78,22 +80,23 @@ export function App() {
     <div className="app-shell">
       <header className="topbar">
         <div>
-          <p className="kicker">Atlantico settentrionale · 1939–1945</p>
+          <p className="kicker">{L("Atlantico settentrionale · 1939–1945", "North Atlantic · 1939–1945")}</p>
           <h1 className="wordmark">ABISSO</h1>
         </div>
-        <nav className="nav" aria-label="Sezioni">
+        <nav className="nav" aria-label={L("Sezioni", "Sections")}>
           {TABS.map((t) => (
             <button key={t.id} type="button" aria-current={tab === t.id ? "page" : undefined} data-on={tab === t.id} onClick={() => setTab(t.id)}>
               {t.label}
             </button>
           ))}
+          <LanguageLink />
         </nav>
       </header>
 
       {linkNote && (
         <p className="link-note" role="status">
           {linkNote}
-          <button type="button" className="case-act" aria-label="Chiudi l'avviso" onClick={dismissLinkNote}>
+          <button type="button" className="case-act" aria-label={L("Chiudi l'avviso", "Dismiss this notice")} onClick={dismissLinkNote}>
             ✕
           </button>
         </p>
@@ -127,12 +130,12 @@ export function App() {
           <div className="mobile-panes">
             {(["model", "data", "result"] as const).map((m) => (
               <button key={m} type="button" className="chip" data-on={mobile === m} onClick={() => setMobile(m)}>
-                {m === "model" ? "Scafo" : m === "data" ? "Colpo" : "Esito"}
+                {m === "model" ? L("Scafo", "Hull") : m === "data" ? L("Colpo", "Attack") : L("Esito", "Outcome")}
               </button>
             ))}
           </div>
           <div className="workspace studio">
-            <section className={`scroll-col left ${mobile === "data" ? "" : "pane-hide"}`} aria-label="Comandi">
+            <section className={`scroll-col left ${mobile === "data" ? "" : "pane-hide"}`} aria-label={L("Comandi", "Controls")}>
               <Controls result={computed.data} captions={captions} compareId={compareId} setCompareId={setCompareId} />
             </section>
             <Viewport
@@ -153,7 +156,7 @@ export function App() {
       {tab === "studio" && !computed.ok && <p className="lede">{computed.error}</p>}
 
       <dialog ref={dialog} className="help" aria-labelledby="help-title" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
-        <h2 id="help-title">Tastiera e mouse</h2>
+        <h2 id="help-title">{L("Tastiera e mouse", "Keyboard and mouse")}</h2>
         <table>
           <tbody>
             {SHORTCUTS.map((s) => (
@@ -165,20 +168,37 @@ export function App() {
               </tr>
             ))}
             <tr>
-              <th>Trascina, rotella</th>
-              <td>Gira attorno allo scafo; avvicina al punto sotto il cursore</td>
+              <th>{L("Trascina, rotella", "Drag, wheel")}</th>
+              <td>{L("Gira attorno allo scafo; avvicina al punto sotto il cursore", "Orbit the hull; zoom in on the point under the cursor")}</td>
             </tr>
             <tr>
-              <th>Clic, doppio clic</th>
-              <td>Legge il danno in un punto; porta lì la camera</td>
+              <th>{L("Clic, doppio clic", "Click, double-click")}</th>
+              <td>{L("Legge il danno in un punto; porta lì la camera", "Reads the damage at a point; brings the camera there")}</td>
             </tr>
           </tbody>
         </table>
         <form method="dialog">
-          <button className="ghost">Chiudi</button>
+          <button className="ghost">{L("Chiudi", "Close")}</button>
         </form>
       </dialog>
     </div>
+  );
+}
+
+/**
+ * L'altra lingua è un'altra pagina: caso e scheda viaggiano nell'indirizzo, così si resta dov'era
+ * il lettore. L'indirizzo si scrive al clic, quando il caso è quello di adesso.
+ */
+function LanguageLink() {
+  const page = EN ? "./" : "./en.html";
+  const carry = (e: MouseEvent<HTMLAnchorElement>) => {
+    const { input, eventId, tab } = useAbisso.getState();
+    e.currentTarget.href = `${page}#${encodeCase(input, eventId)}&lingua=${tab}`;
+  };
+  return (
+    <a className="lang" href={page} hrefLang={EN ? "it" : "en"} lang={EN ? "it" : "en"} onClick={carry} onAuxClick={carry}>
+      {EN ? "Italiano" : "English"}
+    </a>
   );
 }
 
@@ -193,7 +213,7 @@ function captionsFor(computed: Computed, other: Other | null) {
     const t = usePlayer.getState().t;
     return views.map(({ title, outcome, tl }) => {
       const seg = segmentAt(tl, Math.min(t, tl.duration));
-      return `ABISSO · ${title} · ${outcome} · ${seg.label}, ${n(displayToReal(tl, t), 1)} s dal lancio`;
+      return L(`ABISSO · ${title} · ${outcome} · ${seg.label}, ${n(displayToReal(tl, t), 1)} s dal lancio`, `ABISSO · ${title} · ${outcome} · ${seg.label}, ${n(displayToReal(tl, t), 1)} s after launch`);
     });
   };
 }

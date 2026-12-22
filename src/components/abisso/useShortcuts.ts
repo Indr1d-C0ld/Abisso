@@ -1,3 +1,4 @@
+import { L } from "@/i18n/lang";
 import { useEffect } from "react";
 import { usePlayer } from "@/render/player";
 import { CAM_LABEL, useAbisso } from "@/state/store";
@@ -6,19 +7,19 @@ type Cam = keyof typeof CAM_LABEL;
 
 /** Tasti dello Studio, nell'ordine in cui li mostra l'aiuto. */
 export const SHORTCUTS: { keys: string; what: string }[] = [
-  { keys: "Spazio", what: "Avvia o ferma la ricostruzione" },
-  { keys: "← →", what: "Indietro o avanti di mezzo secondo" },
-  { keys: "Maiusc + ← →", what: "Un fotogramma alla volta" },
-  { keys: "Inizio, Fine", what: "All'inizio o alla fine" },
-  { keys: "1 – 6", what: `Camere: ${Object.values(CAM_LABEL).join(", ")}` },
-  { keys: "R", what: "Regia: la camera segue le fasi" },
-  { keys: "A", what: "Resa Atlantico o Controllo" },
-  { keys: "I", what: "Struttura interna" },
-  { keys: "S", what: "Soglie di danno" },
-  { keys: "L", what: "Legenda" },
-  { keys: "H", what: "Nascondi o mostra i pannelli sulla scena" },
-  { keys: "F", what: "Schermo intero" },
-  { keys: "?", what: "Questo elenco" },
+  { keys: L("Spazio", "Space"), what: L("Avvia o ferma la ricostruzione", "Play or pause the reconstruction") },
+  { keys: "← →", what: L("Indietro o avanti di mezzo secondo", "Back or forward half a second") },
+  { keys: L("Maiusc + ← →", "Shift + ← →"), what: L("Un fotogramma alla volta", "One frame at a time") },
+  { keys: L("Inizio, Fine", "Home, End"), what: L("All'inizio o alla fine", "To the start or the end") },
+  { keys: "1 – 6", what: L(`Camere: ${Object.values(CAM_LABEL).join(", ")}`, `Cameras: ${Object.values(CAM_LABEL).join(", ")}`) },
+  { keys: "R", what: L("Regia: la camera segue le fasi", "Director: the camera follows the phases") },
+  { keys: "A", what: L("Resa Atlantico o Controllo", "Atlantic or Inspection look") },
+  { keys: "I", what: L("Struttura interna", "Interior structure") },
+  { keys: "S", what: L("Soglie di danno", "Damage thresholds") },
+  { keys: "L", what: L("Legenda", "Legend") },
+  { keys: "H", what: L("Nascondi o mostra i pannelli sulla scena", "Hide or show the panels over the scene") },
+  { keys: "F", what: L("Schermo intero", "Full screen") },
+  { keys: "?", what: L("Questo elenco", "This list") },
 ];
 
 export function toggleFullscreen() {

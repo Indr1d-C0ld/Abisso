@@ -1,3 +1,4 @@
+import { L } from "@/i18n/lang";
 import { boatById } from "@/data/boats";
 import type { SimInput, Weapon } from "@/data/types";
 import { weaponById } from "@/data/weapons";
@@ -244,11 +245,11 @@ export function luckOf(aim: AimError, m: number) {
  */
 export function warRecord(input: SimInput): { text: string; min: number; max: number } {
   const w = weaponById(input.weaponId);
-  if (w.kind === "contact") return { min: 7.5, max: 28.1, text: "Hedgehog britannici, 1943–1945: dal 7,5% dei primi mesi al 28,1% di fine 1944." };
+  if (w.kind === "contact") return { min: 7.5, max: 28.1, text: L("Hedgehog britannici, 1943–1945: dal 7,5% dei primi mesi al 28,1% di fine 1944.", "British Hedgehogs, 1943–1945: from 7.5% in the first months to 28.1% in late 1944.") };
   if (w.kind === "mortar")
     return input.pattern === "squid6"
-      ? { min: 33.3, max: 62, text: "Squid doppi britannici: 33,3% nel secondo semestre 1944; 62% a inizio 1945, singoli e doppi insieme. Sono poche decine di attacchi." }
-      : { min: 18.2, max: 18.2, text: "Squid singoli britannici: 18,2% nel secondo semestre 1944, su pochissimi attacchi." };
+      ? { min: 33.3, max: 62, text: L("Squid doppi britannici: 33,3% nel secondo semestre 1944; 62% a inizio 1945, singoli e doppi insieme. Sono poche decine di attacchi.", "British double Squids: 33.3% in the second half of 1944; 62% in early 1945, singles and doubles together. That is a few dozen attacks.") }
+      : { min: 18.2, max: 18.2, text: L("Squid singoli britannici: 18,2% nel secondo semestre 1944, su pochissimi attacchi.", "British single Squids: 18.2% in the second half of 1944, on very few attacks.") };
   if (w.kind === "air") {
     // Tab. 5: battelli visibili, di giorno. Britannici aprile–ottobre 1943 (affondati), USA
     // gennaio–luglio 1943 (affondati o gravemente danneggiati, a qualsiasi immersione).
@@ -256,12 +257,12 @@ export function warRecord(input: SimInput): { text: string; min: number; max: nu
     const row = count <= 3 ? 0 : count === 4 ? 1 : count === 6 ? 2 : 3;
     const usa = w.id.startsWith("us-");
     const p = (usa ? [11, 27, 33, 36] : [20, 28, 37, 55])[row];
-    const bombs = ["due o tre bombe", "quattro bombe", "circa sei bombe", "circa otto bombe"][row];
-    const early = w.id === "mk8-amatol" ? " Sono bombe al Torpex regolate a 25 piedi: nel 1941, con amatolo e 50 piedi, andava molto peggio." : "";
-    const caveat = count === 1 ? " Con una bomba sola il confronto non vale." : "";
+    const bombs = [L("due o tre bombe", "two or three bombs"), L("quattro bombe", "four bombs"), L("circa sei bombe", "about six bombs"), L("circa otto bombe", "about eight bombs")][row];
+    const early = w.id === "mk8-amatol" ? L(" Sono bombe al Torpex regolate a 25 piedi: nel 1941, con amatolo e 50 piedi, andava molto peggio.", " These are Torpex bombs set to 25 feet: in 1941, with amatol and 50 feet, results were far worse.") : "";
+    const caveat = count === 1 ? L(" Con una bomba sola il confronto non vale.", " With a single bomb the comparison does not hold.") : "";
     return usa
-      ? { min: p, max: p, text: `Aerei americani, gennaio–luglio 1943, con ${bombs}: affondato o gravemente danneggiato il ${p}% dei battelli attaccati.${caveat}` }
-      : { min: p, max: p, text: `Aerei britannici, aprile–ottobre 1943, con ${bombs} su battelli visibili: affondato il ${p}%.${early}${caveat}` };
+      ? { min: p, max: p, text: L(`Aerei americani, gennaio–luglio 1943, con ${bombs}: affondato o gravemente danneggiato il ${p}% dei battelli attaccati.${caveat}`, `American aircraft, January–July 1943, with ${bombs}: ${p}% of the boats attacked were sunk or severely damaged.${caveat}`) }
+      : { min: p, max: p, text: L(`Aerei britannici, aprile–ottobre 1943, con ${bombs} su battelli visibili: affondato il ${p}%.${early}${caveat}`, `British aircraft, April–October 1943, with ${bombs} on visible boats: ${p}% sunk.${early}${caveat}`) };
   }
-  return { min: 4, max: 7, text: `Attacchi britannici con cariche di profondità, 1943–1945: affondamento fra il 4 e il 7%.${input.pattern === "single" ? " Erano salve di più cariche: con una sola il confronto non vale." : ""}` };
+  return { min: 4, max: 7, text: L(`Attacchi britannici con cariche di profondità, 1943–1945: affondamento fra il 4 e il 7%.${input.pattern === "single" ? " Erano salve di più cariche: con una sola il confronto non vale." : ""}`, `British depth-charge attacks, 1943–1945: between 4 and 7% sank the boat.${input.pattern === "single" ? " Those were salvos of several charges: with a single one the comparison does not hold." : ""}`) };
 }

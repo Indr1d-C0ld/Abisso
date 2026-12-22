@@ -1,3 +1,4 @@
+import { L, LOCALE } from "@/i18n/lang";
 import { FALL_S } from "@/sim/fall";
 import { boatById } from "@/data/boats";
 import { batteryReport, type BatteryReport } from "@/data/batteries";
@@ -274,7 +275,7 @@ export function initialShock(slantM: number, peakMPa: number, thetaMs: number, d
 }
 
 export function n(x: number, d = 1) {
-  return x.toLocaleString("it-IT", { maximumFractionDigits: d, minimumFractionDigits: d });
+  return x.toLocaleString(LOCALE, { maximumFractionDigits: d, minimumFractionDigits: d });
 }
 
 export function coleMPa(wKg: number, rM: number) {
@@ -339,10 +340,10 @@ export function uOfEffect(s: number) {
 
 /** Soglie dei livelli di danno (le stesse di levelOf), dalla più grave. */
 export const LEVEL_THRESHOLDS: { level: Level; s: number; label: string }[] = [
-  { level: "rottura", s: 0.85, label: "Rottura" },
-  { level: "allagamento", s: 0.55, label: "Allagamento" },
-  { level: "falle", s: 0.28, label: "Falle" },
-  { level: "scossa", s: 0.1, label: "Scossa" },
+  { level: "rottura", s: 0.85, label: L("Rottura", "Rupture") },
+  { level: "allagamento", s: 0.55, label: L("Allagamento", "Flooding") },
+  { level: "falle", s: 0.28, label: L("Falle", "Leaks") },
+  { level: "scossa", s: 0.1, label: L("Scossa", "Shock") },
 ];
 
 export function levelOf(s: number): Level {
@@ -473,20 +474,20 @@ export function describeHit(input: SimInput, result: SimResult, x: number, y: nu
   const fromBow = boat.loa / 2 - x;
   const t = clamp(x / boat.loa + 0.5, 0, 1);
   const s = stationRadii(boat, t);
-  let zone = "Fasciame di murata";
-  if (y > s.deck - 0.28) zone = "Ponte";
-  else if (y < -s.ry * 0.72) zone = "Chiglia";
-  else if (t > 0.84) zone = "Prua esterna";
-  else if (t < 0.16) zone = "Poppa esterna";
-  else if (z > 0.35) zone = "Cassa di dritta";
-  else if (z < -0.35) zone = "Cassa di sinistra";
+  let zone = L("Fasciame di murata", "Side plating");
+  if (y > s.deck - 0.28) zone = L("Ponte", "Deck");
+  else if (y < -s.ry * 0.72) zone = L("Chiglia", "Keel");
+  else if (t > 0.84) zone = L("Prua esterna", "Outer bow");
+  else if (t < 0.16) zone = L("Poppa esterna", "Outer stern");
+  else if (z > 0.35) zone = L("Cassa di dritta", "Starboard tank");
+  else if (z < -0.35) zone = L("Cassa di sinistra", "Port tank");
   const comp = result.compartments.find((c) => x >= c.x0 - 0.15 && x <= c.x1 + 0.15) ?? null;
   let nearest = Infinity;
   for (const c of result.charges) {
     if (c.yield === "none") continue;
     nearest = Math.min(nearest, Math.hypot(x - c.x, y - c.y, z - c.z));
   }
-  const side = z > 0.35 ? "dritta" : z < -0.35 ? "sinistra" : "in piano";
+  const side = z > 0.35 ? L("dritta", "starboard") : z < -0.35 ? L("sinistra", "port") : L("in piano", "on the centreline");
   return {
     x,
     y,
@@ -505,20 +506,20 @@ export function describeHit(input: SimInput, result: SimResult, x: number, y: nu
 export type HullProbe = ReturnType<typeof describeHit>;
 
 const NOTES: Record<Level, string> = {
-  nullo: "Paratia e fasciame senza danno strutturale da questo colpo.",
-  scossa: "Quadri, lampade, manometri. Lo scafo tiene. L'equipaggio è scosso, non il Druckkörper.",
-  falle: "Vie d'acqua da premistoppa, valvole o fessure. Potrebbero essere contenibili con le pompe.",
-  allagamento: "Il compartimento va considerato perso. Reggono o no le paratie vicine.",
-  rottura: "Cedimento locale del corpo resistente. Non è un premistoppa: è la lamiera.",
+  nullo: L("Paratia e fasciame senza danno strutturale da questo colpo.", "Bulkhead and plating with no structural damage from this attack."),
+  scossa: L("Quadri, lampade, manometri. Lo scafo tiene. L'equipaggio è scosso, non il Druckkörper.", "Switchboards, lamps, gauges. The hull holds. The crew is shaken, the pressure hull is not."),
+  falle: L("Vie d'acqua da premistoppa, valvole o fessure. Potrebbero essere contenibili con le pompe.", "Water coming in through glands, valves or cracks. The pumps might contain it."),
+  allagamento: L("Il compartimento va considerato perso. Reggono o no le paratie vicine.", "The compartment must be counted as lost. Whether the neighbouring bulkheads hold is another question."),
+  rottura: L("Cedimento locale del corpo resistente. Non è un premistoppa: è la lamiera.", "Local failure of the pressure hull. This is not a leaking gland: it is the plating."),
 };
 
 const OUTCOME_LABEL: Record<Outcome, string> = {
-  nessuno: "Nessun effetto tattico",
-  scossa: "Scossa — il battello può restare in quota",
-  serio: "Danno serio — falle, assetto da riprendere",
-  grave: "Danno grave — compartimento allagato",
-  perdita: "Perdita probabile",
-  collasso: "Collasso idrostatico",
+  nessuno: L("Nessun effetto tattico", "No tactical effect"),
+  scossa: L("Scossa — il battello può restare in quota", "Shaken — the boat can stay at depth"),
+  serio: L("Danno serio — falle, assetto da riprendere", "Serious damage — leaks, trim to be recovered"),
+  grave: L("Danno grave — compartimento allagato", "Severe damage — compartment flooded"),
+  perdita: L("Perdita probabile", "Probable loss"),
+  collasso: L("Collasso idrostatico", "Hydrostatic collapse"),
 };
 
 export function outcomeOf(hydro: boolean, comps: CompResult[]): Outcome {
@@ -535,13 +536,13 @@ export function outcomeOf(hydro: boolean, comps: CompResult[]): Outcome {
 }
 
 const ZONES: { id: string; name: string; t0: number; t1: number; kind: "port" | "stbd" | "deck" | "keel" | "any" | "tower" }[] = [
-  { id: "prua", name: "Prua esterna", t0: 0.78, t1: 1, kind: "any" },
-  { id: "sella-d", name: "Cassa di dritta", t0: 0.28, t1: 0.74, kind: "stbd" },
-  { id: "sella-s", name: "Cassa di sinistra", t0: 0.28, t1: 0.74, kind: "port" },
-  { id: "ponte", name: "Ponte", t0: 0.32, t1: 0.72, kind: "deck" },
-  { id: "torre", name: "Torre", t0: 0.5, t1: 0.7, kind: "tower" },
-  { id: "poppa", name: "Poppa, timoni, eliche", t0: 0, t1: 0.22, kind: "any" },
-  { id: "chiglia", name: "Chiglia", t0: 0.22, t1: 0.78, kind: "keel" },
+  { id: "prua", name: L("Prua esterna", "Outer bow"), t0: 0.78, t1: 1, kind: "any" },
+  { id: "sella-d", name: L("Cassa di dritta", "Starboard tank"), t0: 0.28, t1: 0.74, kind: "stbd" },
+  { id: "sella-s", name: L("Cassa di sinistra", "Port tank"), t0: 0.28, t1: 0.74, kind: "port" },
+  { id: "ponte", name: L("Ponte", "Deck"), t0: 0.32, t1: 0.72, kind: "deck" },
+  { id: "torre", name: L("Torre", "Conning tower"), t0: 0.5, t1: 0.7, kind: "tower" },
+  { id: "poppa", name: L("Poppa, timoni, eliche", "Stern, rudders, propellers"), t0: 0, t1: 0.22, kind: "any" },
+  { id: "chiglia", name: L("Chiglia", "Keel"), t0: 0.22, t1: 0.78, kind: "keel" },
 ];
 
 function zonePoint(boat: Boat, t: number, kind: (typeof ZONES)[number]["kind"]) {
@@ -579,8 +580,8 @@ export function fireCharges(
     let y = yFuze;
     let yieldKind: YieldKind = contact ? "none" : "full";
     let reason = contact
-      ? "Nessun urto: l'Hedgehog non esplode in acqua."
-      : "Scoppio in acqua libera alla quota di spoletta.";
+      ? L("Nessun urto: l'Hedgehog non esplode in acqua.", "No impact: Hedgehog does not explode in open water.")
+      : L("Scoppio in acqua libera alla quota di spoletta.", "Burst in open water at the set depth.");
 
     // Fuori dalla pianta dello scafo la carica non può urtare: inutile seguirne la discesa.
     const over = Math.abs(z) <= Math.max(boat.beam / 2, boat.towerW * 0.675) + 0.1 && Math.abs(x) <= boat.loa / 2 + 1;
@@ -591,7 +592,7 @@ export function fireCharges(
         if (intersectsHull(boat, input.era, x, yy, z)) {
           y = yy;
           yieldKind = "full";
-          reason = "Urto sullo scafo. Spoletta a contatto: scoppio sulla lamiera.";
+          reason = L("Urto sullo scafo. Spoletta a contatto: scoppio sulla lamiera.", "Impact on the hull. Contact fuze: burst against the plating.");
           break;
         }
       }
@@ -602,7 +603,7 @@ export function fireCharges(
         if (!intersectsHull(boat, input.era, x, yy, z)) continue;
         const s = stationRadii(boat, clamp(x / boat.loa + 0.5, 0, 1));
         z = (z < 0 ? -1 : 1) * (s.rx + 0.5);
-        reason = "Cade sul battello: la spoletta idrostatica non scatta fuori dall'acqua. Scivola in mare accanto allo scafo e scoppia alla sua quota.";
+        reason = L("Cade sul battello: la spoletta idrostatica non scatta fuori dall'acqua. Scivola in mare accanto allo scafo e scoppia alla sua quota.", "Falls on the boat: the hydrostatic pistol does not fire out of the water. It slides into the sea beside the hull and bursts at its set depth.");
         break;
       }
     } else if (yFuze < top + 0.3) {
@@ -614,10 +615,10 @@ export function fireCharges(
           y = yy;
           if (early <= input.armWindow) {
             yieldKind = "full";
-            reason = `Urto ${n(early, 1)} m prima della quota di spoletta, dentro la finestra di armamento (${n(input.armWindow, 0)} m): scoppio sulla lamiera.`;
+            reason = L(`Urto ${n(early, 1)} m prima della quota di spoletta, dentro la finestra di armamento (${n(input.armWindow, 0)} m): scoppio sulla lamiera.`, `Impact ${n(early, 1)} m above the set depth, inside the arming window (${n(input.armWindow, 0)} m): burst against the plating.`);
           } else {
             yieldKind = "mechanical";
-            reason = `Urto ${n(early, 1)} m prima della spoletta, fuori finestra: danno meccanico, senza bolla di scoppio.`;
+            reason = L(`Urto ${n(early, 1)} m prima della spoletta, fuori finestra: danno meccanico, senza bolla di scoppio.`, `Impact ${n(early, 1)} m above the set depth, outside the window: mechanical damage, no explosion bubble.`);
           }
           break;
         }
@@ -759,37 +760,37 @@ export function evaluate(input: SimInput): SimResult {
   const worst = [...compartments].sort((a, b) => b.severity - a.severity)[0];
 
   const narrative = [
-    `${boat.name}, ${weapon.short}. Asse del corpo resistente a ${n(input.axisDepth, 0)} m: ${n(hydroBar, 2)} bar assoluti, ${n(hydroPct, 0)}% della pressione di collasso usata dal modello (${n(boat.collapseM, 0)} m).`,
+    L(`${boat.name}, ${weapon.short}. Asse del corpo resistente a ${n(input.axisDepth, 0)} m: ${n(hydroBar, 2)} bar assoluti, ${n(hydroPct, 0)}% della pressione di collasso usata dal modello (${n(boat.collapseM, 0)} m).`, `${boat.name}, ${weapon.short}. Pressure hull axis at ${n(input.axisDepth, 0)} m: ${n(hydroBar, 2)} bar absolute, ${n(hydroPct, 0)}% of the collapse pressure used by the model (${n(boat.collapseM, 0)} m).`),
     hydrostatic
-      ? "Questa quota supera il collasso di calcolo. Il battello è già perso per pressione ambiente: la carica, se arriva, lavora su uno scafo che non ha più riserva."
-      : `Precarico ${n(preload * 100, 0)}% del collasso. La scala di quota vale ${n(depthS, 2)} rispetto al VIIC di riferimento a 75 m; la scala di scafo (lamiera / diametro) vale ${n(hullS, 2)}.`,
-    `${weapon.kind === "air" ? `Sganciate in volo, le bombe cadono per ${n(FALL_S, 1)} s ed entrano in acqua. ` : ""}Discesa ${n(sinkTimeS, 0)} s a ${n(weapon.sinkMps, 1)} m/s. Il bersaglio, se la deriva è attiva, percorre ${n(driftM, 0)} m verso prua nel frattempo. Scoppi pieni: ${nFull}. Urti senza bolla: ${nMech}. Colpi a vuoto: ${nNone}.`,
+      ? L("Questa quota supera il collasso di calcolo. Il battello è già perso per pressione ambiente: la carica, se arriva, lavora su uno scafo che non ha più riserva.", "This depth exceeds the calculated collapse. The boat is already lost to ambient pressure: the charge, if it arrives, works on a hull with no reserve left.")
+      : L(`Precarico ${n(preload * 100, 0)}% del collasso. La scala di quota vale ${n(depthS, 2)} rispetto al VIIC di riferimento a 75 m; la scala di scafo (lamiera / diametro) vale ${n(hullS, 2)}.`, `Preload ${n(preload * 100, 0)}% of collapse. The depth scale is ${n(depthS, 2)} relative to the reference VIIC at 75 m; the hull scale (plating / diameter) is ${n(hullS, 2)}.`),
+    L(`${weapon.kind === "air" ? `Sganciate in volo, le bombe cadono per ${n(FALL_S, 1)} s ed entrano in acqua. ` : ""}Discesa ${n(sinkTimeS, 0)} s a ${n(weapon.sinkMps, 1)} m/s. Il bersaglio, se la deriva è attiva, percorre ${n(driftM, 0)} m verso prua nel frattempo. Scoppi pieni: ${nFull}. Urti senza bolla: ${nMech}. Colpi a vuoto: ${nNone}.`, `${weapon.kind === "air" ? `Released in flight, the bombs fall for ${n(FALL_S, 1)} s and enter the water. ` : ""}Descent ${n(sinkTimeS, 0)} s at ${n(weapon.sinkMps, 1)} m/s. The target, if drift is on, moves ${n(driftM, 0)} m ahead meanwhile. Full bursts: ${nFull}. Impacts without a bubble: ${nMech}. Misses: ${nNone}.`),
     worst
-      ? `Compartimento più esposto: ${worst.name}, indice ${n(worst.severity, 2)} (${worst.level}). ${worst.note}`
+      ? L(`Compartimento più esposto: ${worst.name}, indice ${n(worst.severity, 2)} (${worst.level}). ${worst.note}`, `Most exposed compartment: ${worst.name}, index ${n(worst.severity, 2)} (${LEVEL_LABEL[worst.level].toLowerCase()}). ${worst.note}`)
       : "",
     flood.dry
-      ? "Nessuna via d'acqua nel Druckkörper. Senza orifizio non c'è un orologio: la scossa non riempie un locale."
-      : `Allagamento nel tempo, non nel verdetto. ${flood.worstName}: orifizio di studio ${n(flood.rows.find((r) => r.name === flood.worstName)?.holeCm2 ?? 0, 0)} cm², ${n(flood.rows.find((r) => r.name === flood.worstName)?.minFree ?? 0, 1)} min a sfogo libero. L'area è un'ipotesi: il triplo o un terzo sposta il tempo di altrettanto.`,
-    `Raggio di rottura in acqua, al traverso, in queste condizioni: ${n(rSplitBeam, 1)} m. Fascia di incertezza, non calcolata a parte ma dichiarata: ${n(rSplitBeam * 0.8, 1)}–${n(rSplitBeam * 1.25, 1)} m (corrosione, tolleranze, resa reale). Rispetto a un VIIC alla stessa quota il raggio letale di questa carica è ${n(relToViic, 2)}×.`,
+      ? L("Nessuna via d'acqua nel Druckkörper. Senza orifizio non c'è un orologio: la scossa non riempie un locale.", "No leak into the pressure hull. Without an orifice there is no clock: shock does not fill a compartment.")
+      : L(`Allagamento nel tempo, non nel verdetto. ${flood.worstName}: orifizio di studio ${n(flood.rows.find((r) => r.name === flood.worstName)?.holeCm2 ?? 0, 0)} cm², ${n(flood.rows.find((r) => r.name === flood.worstName)?.minFree ?? 0, 1)} min a sfogo libero. L'area è un'ipotesi: il triplo o un terzo sposta il tempo di altrettanto.`, `Flooding over time, not in the verdict. ${flood.worstName}: study orifice ${n(flood.rows.find((r) => r.name === flood.worstName)?.holeCm2 ?? 0, 0)} cm², ${n(flood.rows.find((r) => r.name === flood.worstName)?.minFree ?? 0, 1)} min if freely vented. The area is an assumption: three times or a third of it shifts the time by as much.`),
+    L(`Raggio di rottura in acqua, al traverso, in queste condizioni: ${n(rSplitBeam, 1)} m. Fascia di incertezza, non calcolata a parte ma dichiarata: ${n(rSplitBeam * 0.8, 1)}–${n(rSplitBeam * 1.25, 1)} m (corrosione, tolleranze, resa reale). Rispetto a un VIIC alla stessa quota il raggio letale di questa carica è ${n(relToViic, 2)}×.`, `Rupture radius in water, abeam, under these conditions: ${n(rSplitBeam, 1)} m. Uncertainty band, declared rather than calculated separately: ${n(rSplitBeam * 0.8, 1)}–${n(rSplitBeam * 1.25, 1)} m (corrosion, tolerances, actual yield). Compared with a VIIC at the same depth, the lethal radius of this charge is ${n(relToViic, 2)}×.`),
     oilSlick
-      ? "Il fasciame esterno o le casse superano la soglia. In mare si vedrebbe nafta anche con il Druckkörper ancora stagno: è l'indizio classico, e spesso ingannevole."
-      : "Le casse esterne restano sotto la soglia di slick. L'assenza di nafta non prova che la carica fosse lontana: prova solo che il rivestimento ha tenuto.",
+      ? L("Il fasciame esterno o le casse superano la soglia. In mare si vedrebbe nafta anche con il Druckkörper ancora stagno: è l'indizio classico, e spesso ingannevole.", "The outer casing or the tanks exceed the threshold. At sea there would be oil on the water even with the pressure hull still tight: it is the classic, and often misleading, clue.")
+      : L("Le casse esterne restano sotto la soglia di slick. L'assenza di nafta non prova che la carica fosse lontana: prova solo che il rivestimento ha tenuto.", "The outer tanks stay below the slick threshold. The absence of oil does not prove that the charge was far away: only that the casing held."),
     fuzeBeyond
-      ? `La quota impostata supera la spoletta tabulabile di questa variante (${n(weapon.maxSetM, 0)} m). Il colpo è calcolato lo stesso, ma un'arma reale di quel lotto non sarebbe arrivata armata fin lì.`
+      ? L(`La quota impostata supera la spoletta tabulabile di questa variante (${n(weapon.maxSetM, 0)} m). Il colpo è calcolato lo stesso, ma un'arma reale di quel lotto non sarebbe arrivata armata fin lì.`, `The depth set exceeds the documented pistol range for this variant (${n(weapon.maxSetM, 0)} m). The attack is calculated all the same, but a real weapon from that batch could not have been set to fire that deep.`)
       : "",
   ].filter(Boolean);
 
   const factors = [
-    { k: "Equivalente TNT", v: `${n(energy.weq, 0)} kg` },
-    { k: "Scala di peso", v: n(energy.wScale, 2) },
-    { k: "Fattore di servizio sul raggio", v: n(energy.serviceR, 2) },
-    { k: "Scala di scafo", v: n(hullS, 2) },
-    { k: "Scala di quota", v: n(depthS, 2) },
-    { k: "Rottura al traverso", v: `${n(rSplitBeam, 1)} m` },
-    { k: "Aspetto della carica più vicina", v: primary ? n(primary.aspect, 2) : "—" },
-    { k: "Distanza inclinata al Druckkörper", v: primary ? `${n(primary.slantPh, 1)} m` : "—" },
-    { k: "Pressione di picco (Cole)", v: primary ? `${n(primary.peakMPa, 2)} MPa` : "—" },
-    { k: "Rispetto al VIIC, stessa quota", v: `${n(relToViic, 2)}×` },
+    { k: L("Equivalente TNT", "TNT equivalent"), v: `${n(energy.weq, 0)} kg` },
+    { k: L("Scala di peso", "Weight scale"), v: n(energy.wScale, 2) },
+    { k: L("Fattore di servizio sul raggio", "Service factor on the radius"), v: n(energy.serviceR, 2) },
+    { k: L("Scala di scafo", "Hull scale"), v: n(hullS, 2) },
+    { k: L("Scala di quota", "Depth scale"), v: n(depthS, 2) },
+    { k: L("Rottura al traverso", "Rupture abeam"), v: `${n(rSplitBeam, 1)} m` },
+    { k: L("Aspetto della carica più vicina", "Aspect of the nearest charge"), v: primary ? n(primary.aspect, 2) : "—" },
+    { k: L("Distanza inclinata al Druckkörper", "Slant distance to the pressure hull"), v: primary ? `${n(primary.slantPh, 1)} m` : "—" },
+    { k: L("Pressione di picco (Cole)", "Peak pressure (Cole)"), v: primary ? `${n(primary.peakMPa, 2)} MPa` : "—" },
+    { k: L("Rispetto al VIIC, stessa quota", "Relative to the VIIC, same depth"), v: `${n(relToViic, 2)}×` },
   ];
 
   return {
@@ -848,9 +849,9 @@ function waveReport(raw: ChargeResult[]): WaveReport {
 }
 
 export const LEVEL_LABEL: Record<Level, string> = {
-  nullo: "Integro",
-  scossa: "Scossa",
-  falle: "Falle",
-  allagamento: "Allagato",
-  rottura: "Rottura",
+  nullo: L("Integro", "Intact"),
+  scossa: L("Scossa", "Shock"),
+  falle: L("Falle", "Leaks"),
+  allagamento: L("Allagato", "Flooded"),
+  rottura: L("Rottura", "Rupture"),
 };

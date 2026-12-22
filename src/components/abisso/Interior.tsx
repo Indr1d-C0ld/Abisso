@@ -1,3 +1,4 @@
+import { L } from "@/i18n/lang";
 import { boatById } from "@/data/boats";
 import { compartmentNote, FAMILY_STRUCTURE } from "@/data/interior";
 import type { SimInput } from "@/data/types";
@@ -27,7 +28,7 @@ export function Interior({
 
   return (
     <div className="interior">
-      <p className="meta">Struttura interna</p>
+      <p className="meta">{L("Struttura interna", "Interior structure")}</p>
       <h3>
         {structure.title}
       </h3>
@@ -37,25 +38,25 @@ export function Interior({
       <table className="factors">
         <tbody>
           <tr>
-            <th>Druckkörper</th>
+            <th>{L("Druckkörper", "Pressure hull")}</th>
             <td>
-              {boat.phKnown ? "" : "circa "}
+              {boat.phKnown ? "" : L("circa ", "about ")}
               {n(boat.phLength, 1)} × ⌀ {n(boat.phDiameter, 2)} m
             </td>
           </tr>
           <tr>
-            <th>Lamiera</th>
+            <th>{L("Lamiera", "Plating")}</th>
             <td>{n(boat.plateMm, 1)} mm</td>
           </tr>
           <tr>
-            <th>Fuori, non stagno</th>
+            <th>{L("Fuori, non stagno", "Outside, not watertight")}</th>
             <td>
-              baglio {n(boat.beam, 2)} m
+              {L("baglio ", "beam ")}{n(boat.beam, 2)} m
             </td>
           </tr>
         </tbody>
       </table>
-      <svg className="section-svg" viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Sezione longitudinale del corpo resistente, da poppa a prua">
+      <svg className="section-svg" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={L("Sezione longitudinale del corpo resistente, da poppa a prua", "Longitudinal section of the pressure hull, stern to bow")}>
         <rect width={w} height={h} fill="#e7dcc6" />
         {result.compartments.map((c) => (
           <rect
@@ -71,33 +72,33 @@ export function Interior({
         ))}
         <rect x={X(-half)} y={cy - r} width={w - pad * 2} height={r * 2} fill="none" stroke="#1c1914" strokeWidth="1.6" />
         <text x={pad} y={22} fill="#1c1914" fontSize="12">
-          poppa
+          {L("poppa", "stern")}
         </text>
         <text x={w - pad} y={22} fill="#1c1914" fontSize="12" textAnchor="end">
-          prua
+          {L("prua", "bow")}
         </text>
         <text x={pad} y={h - 8} fill="#1c1914" fontSize="11">
-          {boat.phKnown ? "" : "lunghezza stimata · "}
-          {n(boat.phLength, 1)} m di corpo resistente
+          {boat.phKnown ? "" : L("lunghezza stimata · ", "estimated length · ")}
+          {n(boat.phLength, 1)}{L(" m di corpo resistente", " m of pressure hull")}
         </text>
       </svg>
-      <p className="note">Il colore è il danno sul Druckkörper, non sul fasciame. Tocca un tratto o un locale nell’elenco.</p>
+      <p className="note">{L("Il colore è il danno sul Druckkörper, non sul fasciame. Tocca un tratto o un locale nell’elenco.", "The colour is the damage to the pressure hull, not to the casing. Click a section or a compartment in the list.")}</p>
       {focus && (
         <div className="focus">
           <strong>
             {focus.name} · {LEVEL_LABEL[focus.level]}
           </strong>
           <p>
-            Da {n(focus.x0 + half, 1)} a {n(focus.x1 + half, 1)} m dalla paratia poppiera del corpo resistente (
-            {n(focus.x1 - focus.x0, 1)} m). Indice {n(focus.severity, 2)}.
+            {L(<>Da {n(focus.x0 + half, 1)} a {n(focus.x1 + half, 1)} m dalla paratia poppiera del corpo resistente (
+            {n(focus.x1 - focus.x0, 1)} m). Indice {n(focus.severity, 2)}.</>, <>From {n(focus.x0 + half, 1)} to {n(focus.x1 + half, 1)} m from the after bulkhead of the pressure hull ({n(focus.x1 - focus.x0, 1)} m). Index {n(focus.severity, 2)}.</>)}
           </p>
           <p>{compartmentNote(boat.family, focus.id)}</p>
           <p>{focus.note}</p>
-          <p>Dentro: {focus.systems.join(", ")}.</p>
+          <p>{L("Dentro: ", "Inside: ")}{focus.systems.join(", ")}.</p>
         </div>
       )}
       <p className="note">
-        Schema di paratie per la famiglia {boat.family}, non il piano di {boat.name}. {boat.plateNote}
+        {L(<>Schema di paratie per la famiglia {boat.family}, non il piano di {boat.name}. {boat.plateNote}</>, <>Bulkhead scheme for the {boat.family} family, not the plan of {boat.name}. {boat.plateNote}</>)}
       </p>
     </div>
   );

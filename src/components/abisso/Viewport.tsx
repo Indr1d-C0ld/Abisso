@@ -1,3 +1,4 @@
+import { L } from "@/i18n/lang";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { EventOverlay } from "@/components/abisso/EventOverlay";
 import { Boundary } from "@/components/abisso/scene/Boundary";
@@ -63,14 +64,14 @@ export function Viewport({
     />
   );
   return (
-    <section className={`viewport ${hidden ? "pane-hide" : ""}`} aria-label="Ricostruzione">
+    <section className={`viewport ${hidden ? "pane-hide" : ""}`} aria-label={L("Ricostruzione", "Reconstruction")}>
       <Boundary>
-        <Suspense fallback={<p className="scene-wait" data-mode={s.finish} role="status">Preparo la scena 3D…</p>}>
+        <Suspense fallback={<p className="scene-wait" data-mode={s.finish} role="status">{L("Preparo la scena 3D…", "Preparing the 3D scene…")}</p>}>
           {other ? (
             <div className="split">
               <div className="split-pane">
                 {main}
-                <Tag title="Caso corrente" outcome={result.outcomeLabel} />
+                <Tag title={L("Caso corrente", "Current case")} outcome={result.outcomeLabel} />
               </div>
               <div className="split-pane">
                 <Scene {...view} input={other.input} result={other.result} follow probe={null} selected={null} onHit={() => {}} onMiss={() => {}} />
@@ -93,9 +94,9 @@ export function Viewport({
                     {s.probe.zone} · {LEVEL_LABEL[s.probe.level]}
                   </strong>
                   <span>
-                    {n(s.probe.fromBow, 1)} m dalla prua, {s.probe.side}. Indice {n(s.probe.sev, 2)}.
+                    {L(<>{n(s.probe.fromBow, 1)} m dalla prua, {s.probe.side}. Indice {n(s.probe.sev, 2)}.
                     {s.probe.compName ? ` ${s.probe.compName}.` : " Fuori dal corpo resistente."}
-                    {s.probe.nearestM != null ? ` Carica a ${n(s.probe.nearestM, 1)} m.` : ""}
+                    {s.probe.nearestM != null ? ` Carica a ${n(s.probe.nearestM, 1)} m.` : ""}</>, <>{n(s.probe.fromBow, 1)} m from the bow, {s.probe.side}. Index {n(s.probe.sev, 2)}.{s.probe.compName ? ` ${s.probe.compName}.` : " Outside the pressure hull."}{s.probe.nearestM != null ? ` Charge ${n(s.probe.nearestM, 1)} m away.` : ""}</>)}
                   </span>
                 </div>
               )}
@@ -110,7 +111,7 @@ export function Viewport({
         </>
       ) : (
         <button type="button" className="panels-back" onClick={() => s.toggle("panels")}>
-          Mostra i pannelli (H)
+          {L("Mostra i pannelli (H)", "Show the panels (H)")}
         </button>
       )}
     </section>
@@ -134,13 +135,13 @@ function Cameras({ title }: { title: string }) {
   const setGuided = usePlayer((s) => s.setGuided);
   return (
     <div className="overlay-row">
-      <button type="button" className="tool" onClick={boom} title="Fa ripartire la ricostruzione dal lancio">
-        ↺ Ripeti
+      <button type="button" className="tool" onClick={boom} title={L("Fa ripartire la ricostruzione dal lancio", "Restarts the reconstruction from the launch")}>
+        {L("↺ Ripeti", "↺ Replay")}
       </button>
       <span className="overlay-title">{title}</span>
       <div className="seg tools" role="group" aria-label="Camera">
-        <button type="button" aria-pressed={guided} data-on={guided} onClick={() => setGuided(!guided)} title="La camera segue le fasi della ricostruzione (R)">
-          Regia
+        <button type="button" aria-pressed={guided} data-on={guided} onClick={() => setGuided(!guided)} title={L("La camera segue le fasi della ricostruzione (R)", "The camera follows the phases of the reconstruction (R)")}>
+          {L("Regia", "Director")}
         </button>
         {(Object.keys(CAM_LABEL) as (keyof typeof CAM_LABEL)[]).map((k, i) => (
           <button
@@ -193,39 +194,39 @@ function Toolbar({ onHelp }: { onHelp: () => void }) {
   return (
     <div className="toolbar" ref={box}>
       <Segmented<Finish>
-        label="Resa"
+        label={L("Resa", "Look")}
         value={s.finish}
         onChange={s.setFinish}
         options={[
-          { id: "atlantico", label: "Atlantico", title: "Acqua alla quota del caso, danno come lamiera strappata (A)" },
-          { id: "controllo", label: "Controllo", title: "Sfondo chiaro, danno con i colori della legenda (A)" },
+          { id: "atlantico", label: L("Atlantico", "Atlantic"), title: L("Acqua alla quota del caso, danno come lamiera strappata (A)", "Water at the depth of the case, damage shown as torn plating (A)") },
+          { id: "controllo", label: L("Controllo", "Inspection"), title: L("Sfondo chiaro, danno con i colori della legenda (A)", "Light background, damage in the legend colours (A)") },
         ]}
       />
       <div className="menu">
         <button type="button" className="tool" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>
-          Vista ▾
+          {L("Vista ▾", "View ▾")}
         </button>
         {open && (
           <div className="menu-pop">
-            {check("Struttura interna", s.interior, () => s.toggle("interior"), "Locali, paratie e acqua (I)")}
-            {check("Corpo resistente", s.xray, () => s.toggle("xray"), "Il fasciame diventa trasparente")}
-            {check("Sezione", s.cut, () => s.toggle("cut"), "Taglia lo scafo a metà")}
-            {check("Soglie di danno", s.spheres, () => s.toggle("spheres"), "Fin dove arrivano rottura, allagamento, falle e scossa (S)")}
+            {check(L("Struttura interna", "Interior structure"), s.interior, () => s.toggle("interior"), L("Locali, paratie e acqua (I)", "Compartments, bulkheads and water (I)"))}
+            {check(L("Corpo resistente", "Pressure hull"), s.xray, () => s.toggle("xray"), L("Il fasciame diventa trasparente", "The outer casing turns transparent"))}
+            {check(L("Sezione", "Section"), s.cut, () => s.toggle("cut"), L("Taglia lo scafo a metà", "Cuts the hull in half"))}
+            {check(L("Soglie di danno", "Damage thresholds"), s.spheres, () => s.toggle("spheres"), L("Fin dove arrivano rottura, allagamento, falle e scossa (S)", "How far rupture, flooding, leaks and shock reach (S)"))}
             <hr />
-            {check("Modello 3D", s.skin, () => s.toggle("skin"), "Rivestimento: il calcolo resta sullo scafo parametrico")}
-            {check("Mare", s.sea, () => s.toggle("sea"), "Superficie, onde e cielo", s.finish !== "atlantico")}
-            {check("Qualità alta", s.quality === "alta", () => s.setQuality(s.quality === "alta" ? "media" : "alta"), "Spegnila se la scena va a scatti")}
-            {check("Legenda", s.legend, () => s.toggle("legend"), "L")}
+            {check(L("Modello 3D", "3D model"), s.skin, () => s.toggle("skin"), L("Rivestimento: il calcolo resta sullo scafo parametrico", "Visual skin only: the calculation stays on the parametric hull"))}
+            {check(L("Mare", "Sea"), s.sea, () => s.toggle("sea"), L("Superficie, onde e cielo", "Surface, waves and sky"), s.finish !== "atlantico")}
+            {check(L("Qualità alta", "High quality"), s.quality === "alta", () => s.setQuality(s.quality === "alta" ? "media" : "alta"), L("Spegnila se la scena va a scatti", "Turn it off if the scene stutters"))}
+            {check(L("Legenda", "Legend"), s.legend, () => s.toggle("legend"), "L")}
           </div>
         )}
       </div>
-      <button type="button" className="tool" onClick={() => s.toggle("panels")} title="Nascondi i pannelli (H)">
-        Nascondi
+      <button type="button" className="tool" onClick={() => s.toggle("panels")} title={L("Nascondi i pannelli (H)", "Hide the panels (H)")}>
+        {L("Nascondi", "Hide")}
       </button>
-      <button type="button" className="tool" onClick={toggleFullscreen} title="Schermo intero (F)">
-        {full ? "Riduci" : "Schermo intero"}
+      <button type="button" className="tool" onClick={toggleFullscreen} title={L("Schermo intero (F)", "Full screen (F)")}>
+        {full ? L("Riduci", "Exit full screen") : L("Schermo intero", "Full screen")}
       </button>
-      <button type="button" className="tool" onClick={onHelp} aria-label="Scorciatoie da tastiera" title="Scorciatoie da tastiera (?)">
+      <button type="button" className="tool" onClick={onHelp} aria-label={L("Scorciatoie da tastiera", "Keyboard shortcuts")} title={L("Scorciatoie da tastiera (?)", "Keyboard shortcuts (?)")}>
         ?
       </button>
     </div>
@@ -242,31 +243,31 @@ function Legend({ finish, interior, xray }: { finish: Finish; interior: boolean;
     return (
       <div className="legend" data-mode="atlantico">
         <ul>
-          {row("nullo", "Integro")}
-          {row("scossa", "Scossa, falle")}
-          {row("allagamento", "Allagato")}
-          {row("rottura", "Rottura, squarcio")}
+          {row("nullo", L("Integro", "Intact"))}
+          {row("scossa", L("Scossa, falle", "Shock, leaks"))}
+          {row("allagamento", L("Allagato", "Flooded"))}
+          {row("rottura", L("Rottura, squarcio", "Rupture, tear"))}
         </ul>
       </div>
     );
   return (
     <div className="legend">
       <ul>
-        {row("nullo", "Integro")}
-        {row("scossa", "Scossa")}
-        {row("falle", "Falle")}
-        {row("allagamento", "Allagato")}
-        {row("rottura", "Rottura")}
+        {row("nullo", L("Integro", "Intact"))}
+        {row("scossa", L("Scossa", "Shock"))}
+        {row("falle", L("Falle", "Leaks"))}
+        {row("allagamento", L("Allagato", "Flooded"))}
+        {row("rottura", L("Rottura", "Rupture"))}
       </ul>
       {interior && (
         <>
-          <span>Paratie (spesse = resistenti)</span>
+          <span>{L("Paratie (spesse = resistenti)", "Bulkheads (thick = pressure-tight)")}</span>
           <ul>
             {[
-              ["#c6a15a", "Scarica"],
-              ["#d4783a", "Sotto carico"],
-              ["#7a1f16", "Oltre la prova"],
-              ["#7f8fa6", "Carica, tenuta ignota"],
+              ["#c6a15a", L("Scarica", "Unloaded")],
+              ["#d4783a", L("Sotto carico", "Under load")],
+              ["#7a1f16", L("Oltre la prova", "Beyond test depth")],
+              ["#7f8fa6", L("Carica, tenuta ignota", "Loaded, strength unknown")],
             ].map(([c, t]) => (
               <li key={t}>
                 <i className="swatch" style={{ background: c }} /> {t}

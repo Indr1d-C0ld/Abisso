@@ -1,3 +1,4 @@
+import { L } from "@/i18n/lang";
 import type { Era, Family } from "@/data/types";
 
 /**
@@ -14,17 +15,17 @@ export type BoatModelDef = { url: string; label: string; config: string; hide: s
 type FamilyModels = { base: BoatModelDef; late?: BoatModelDef };
 
 export const BOAT_MODELS: Record<Family, FamilyModels> = {
-  II: { base: { url: url("uboat-iib.glb"), label: "Tipo IIB", config: "1939", hide: [] } },
+  II: { base: { url: url("uboat-iib.glb"), label: L("Tipo IIB", "Type IIB"), config: "1939", hide: [] } },
   VII: {
-    base: { url: url("uboat-viic.glb"), label: "Tipo VIIC", config: "1941 · cannone", hide: [] },
-    late: { url: url("uboat-viic-1944.glb"), label: "Tipo VIIC", config: "1944 · schnorchel", hide: [] },
+    base: { url: url("uboat-viic.glb"), label: L("Tipo VIIC", "Type VIIC"), config: L("1941 · cannone", "1941 · deck gun"), hide: [] },
+    late: { url: url("uboat-viic-1944.glb"), label: L("Tipo VIIC", "Type VIIC"), config: "1944 · schnorchel", hide: [] },
   },
   IX: {
-    base: { url: url("uboat-ixc.glb"), label: "Tipo IXC", config: "1942 · cannone", hide: [] },
-    late: { url: url("uboat-ixc-1944.glb"), label: "Tipo IXC", config: "1944 · schnorchel", hide: [] },
+    base: { url: url("uboat-ixc.glb"), label: L("Tipo IXC", "Type IXC"), config: L("1942 · cannone", "1942 · deck gun"), hide: [] },
+    late: { url: url("uboat-ixc-1944.glb"), label: L("Tipo IXC", "Type IXC"), config: "1944 · schnorchel", hide: [] },
   },
-  XB: { base: { url: url("uboat-xb.glb"), label: "Tipo XB", config: "1942", hide: [] } },
-  XXI: { base: { url: url("uboat-xxi.glb"), label: "Tipo XXI", config: "1945", hide: [] } },
+  XB: { base: { url: url("uboat-xb.glb"), label: L("Tipo XB", "Type XB"), config: "1942", hide: [] } },
+  XXI: { base: { url: url("uboat-xxi.glb"), label: L("Tipo XXI", "Type XXI"), config: "1945", hide: [] } },
 };
 
 /** Il modello per famiglia ed era: la variante 1944 se esiste, altrimenti quello base. */

@@ -15,6 +15,8 @@ export default defineConfig({
     target: "es2022",
     chunkSizeWarningLimit: 2000,
     rolldownOptions: {
+      // Una pagina per lingua, stesso programma: la lingua la dice <html lang>.
+      input: ["index.html", "en.html"].map((f) => fileURLToPath(new URL(f, import.meta.url))),
       output: {
         // React da solo, così l'interfaccia non trascina il motore 3D (che ha il suo pezzo, con
         // un nome stabile da un rilascio all'altro). Il resto lo dividono gli import().

@@ -1,3 +1,4 @@
+import { L } from "@/i18n/lang";
 import type { Boat, Family } from "@/data/types";
 import type { SimResult } from "@/sim/model";
 import { pAbsBar, rowFills, type HydroTrack } from "@/sim/hydrostatics";
@@ -41,11 +42,11 @@ export type BulkheadSpec = {
  * (IXC, XXI) o dove i locali del modello non coincidono con quelli veri (XB).
  */
 export const BULKHEADS: Record<Family, BulkheadSpec> = {
-  II: { pressureRooms: ["centrale"], ratingM: null, lightM: null, source: "nessuna fonte per il Tipo II", verified: false },
+  II: { pressureRooms: ["centrale"], ratingM: null, lightM: null, source: L("nessuna fonte per il Tipo II", "no source for the Type II"), verified: false },
   VII: { pressureRooms: ["centrale"], ratingM: 30, lightM: 1, source: "M.Dv. 371/181, 1940", verified: true },
-  IX: { pressureRooms: ["poppa", "centrale", "prua"], ratingM: null, lightM: 2, source: "Portsmouth 1946: posizioni ricostruite, pressione di progetto non trovata", verified: false },
+  IX: { pressureRooms: ["poppa", "centrale", "prua"], ratingM: null, lightM: 2, source: L("Portsmouth 1946: posizioni ricostruite, pressione di progetto non trovata", "Portsmouth 1946: positions reconstructed, design pressure not found"), verified: false },
   XB: { pressureRooms: ["poppa", "centrale", "prua"], ratingM: 30, lightM: 2, source: "M.Dv. 371/184", verified: true },
-  XXI: { pressureRooms: ["diesel", "centrale", "prua"], ratingM: 50, lightM: null, source: "Portsmouth 1946: prova a 50 m, posizioni ricostruite", verified: true },
+  XXI: { pressureRooms: ["diesel", "centrale", "prua"], ratingM: 50, lightM: null, source: L("Portsmouth 1946: prova a 50 m, posizioni ricostruite", "Portsmouth 1946: tested to 50 m, positions reconstructed"), verified: true },
 };
 
 export type BulkheadState = "scarica" | "carica" | "oltre" | "ignota";

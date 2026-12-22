@@ -1,3 +1,4 @@
+import { EN, L } from "@/i18n/lang";
 import { useId, useState, type ReactNode } from "react";
 import { n } from "@/sim/model";
 
@@ -70,10 +71,10 @@ export function Slider({
         <input
           type="text"
           inputMode="decimal"
-          aria-label={`${label}, valore in ${unit}`}
+          aria-label={L(`${label}, valore in ${unit}`, `${label}, value in ${unit}`)}
           value={draft ?? n(value, step < 1 ? 1 : 0)}
           onFocus={(e) => {
-            setDraft(String(value).replace(".", ","));
+            setDraft(EN ? String(value) : String(value).replace(".", ","));
             const el = e.currentTarget;
             requestAnimationFrame(() => el.select());
           }}

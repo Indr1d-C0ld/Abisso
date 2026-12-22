@@ -1,3 +1,4 @@
+import { L } from "@/i18n/lang";
 import { n } from "@/sim/model";
 
 /**
@@ -28,9 +29,9 @@ export function PlateSection({ frameM, thicknessM, deflectionM, beyond }: { fram
   const bot = pts(t).reverse();
   return (
     <figure className="plate-section">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Sezione della lamiera fra le ordinate">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={L("Sezione della lamiera fra le ordinate", "Section of the plating between frames")}>
         <text x={pad} y={14} className="ps-label">
-          mare (carico)
+          {L("mare (carico)", "sea (load)")}
         </text>
         {[0.5, 1.5, 2.5].map((b) => (
           <path key={b} d={`M ${pad + b * frameM * k} 18 v 10 m -3 -5 l 3 5 l 3 -5`} className="ps-arrow" />
@@ -50,19 +51,18 @@ export function PlateSection({ frameM, thicknessM, deflectionM, beyond }: { fram
         {/* Quote: passo e freccia. */}
         <path d={`M ${pad} ${H - 14} H ${pad + frameM * k} M ${pad} ${H - 19} v 10 M ${pad + frameM * k} ${H - 19} v 10`} className="ps-dim" />
         <text x={pad + (frameM * k) / 2} y={H - 20} textAnchor="middle" className="ps-label">
-          passo {n(frameM * 1000, 0)} mm
+          {L(<>passo {n(frameM * 1000, 0)} mm</>, <>spacing {n(frameM * 1000, 0)} mm</>)}
         </text>
         <path d={`M ${pad + 1.5 * frameM * k} ${y0} v ${d}`} className="ps-dim" />
         <text x={pad + 1.5 * frameM * k} y={y0 + t + d + 14} textAnchor="middle" className="ps-label">
-          freccia {n(deflectionM * 1000, 0)} mm
+          {L(<>freccia {n(deflectionM * 1000, 0)} mm</>, <>deflection {n(deflectionM * 1000, 0)} mm</>)}
         </text>
         <text x={W - pad} y={H - 20} textAnchor="end" className="ps-label">
-          interno · lamiera {n(thicknessM * 1000, 1)} mm
+          {L(<>interno · lamiera {n(thicknessM * 1000, 1)} mm</>, <>inside · plating {n(thicknessM * 1000, 1)} mm</>)}
         </text>
       </svg>
       <figcaption>
-        Sezione lungo lo scafo, al vero: tre campate, ordinate ferme, lamiera che rientra (profilo sin², lo stesso del modello
-        3D).{beyond ? " Oltre il campo delle prove: forma indicativa, la lamiera reale si strapperebbe." : ""}
+        {L("Sezione lungo lo scafo, al vero: tre campate, ordinate ferme, lamiera che rientra (profilo sin², lo stesso del modello 3D).", "Section along the hull, true scale: three bays, frames fixed, plating pushed in (sin² profile, the same as the 3D model).")}{beyond ? L(" Oltre il campo delle prove: forma indicativa, la lamiera reale si strapperebbe.", " Beyond the range of the tests: indicative shape, real plating would tear.") : ""}
       </figcaption>
     </figure>
   );

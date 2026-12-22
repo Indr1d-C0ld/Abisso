@@ -1,3 +1,4 @@
+import { L } from "@/i18n/lang";
 import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { ReactElement } from "react";
 import { hydroAt, type HydroTrack } from "@/sim/hydrostatics";
@@ -36,7 +37,7 @@ export function EffectChart({ result }: { result: SimResult }) {
         <XAxis dataKey="r" {...AXIS} unit=" m" />
         <YAxis {...AXIS} domain={[0, 1]} width={32} />
         <Tooltip />
-        <Line {...LINE} dataKey="s" name="Effetto" stroke="#8c7040" />
+        <Line {...LINE} dataKey="s" name={L("Effetto", "Effect")} stroke="#8c7040" />
         <ReferenceLine x={Math.round(result.rSplitBeam)} stroke="#b5523a" />
       </LineChart>
     </Frame>
@@ -50,8 +51,8 @@ export function FloodChart({ series }: { series: FloodReport["series"] }) {
         <XAxis dataKey="t" {...AXIS} unit=" min" tickFormatter={(v: number) => n(v, 1)} />
         <YAxis {...AXIS} domain={[0, 1]} width={36} tickFormatter={(v: number) => n(v, 1)} />
         <Tooltip formatter={(v) => n(Number(v), 2)} labelFormatter={(v) => `${n(Number(v), 1)} min`} />
-        <Line {...LINE} dataKey="free" name="Sfogo" stroke="#b5523a" />
-        <Line {...LINE} dataKey="trapped" name="Aria intrappolata" stroke="#8c7040" />
+        <Line {...LINE} dataKey="free" name={L("Sfogo", "Vented")} stroke="#b5523a" />
+        <Line {...LINE} dataKey="trapped" name={L("Aria intrappolata", "Trapped air")} stroke="#8c7040" />
       </LineChart>
     </Frame>
   );
@@ -95,9 +96,9 @@ export function DepthChart({ mine, theirs, labels }: { mine: HydroTrack; theirs:
         <CartesianGrid stroke="#1c1914" strokeOpacity={0.12} vertical={false} />
         <XAxis dataKey="t" type="number" domain={[0, end / 60]} ticks={ticksTo(end / 60)} {...AXIS} unit=" min" tickFormatter={(v: number) => n(v, Number.isInteger(v) ? 0 : 1)} />
         <YAxis {...AXIS} reversed domain={[0, floor]} ticks={ticksTo(floor)} allowDataOverflow unit=" m" width={52} />
-        <Tooltip formatter={(v) => `${n(Number(v), 0)} m`} labelFormatter={(v) => `${n(Number(v), 1)} min dalla falla`} contentStyle={{ color: "#1c1914" }} itemStyle={{ color: "#1c1914" }} />
+        <Tooltip formatter={(v) => `${n(Number(v), 0)} m`} labelFormatter={(v) => L(`${n(Number(v), 1)} min dalla falla`, `${n(Number(v), 1)} min after the breach`)} contentStyle={{ color: "#1c1914" }} itemStyle={{ color: "#1c1914" }} />
         <Legend verticalAlign="top" height={44} iconType="plainline" formatter={(v) => <span style={{ color: "#1c1914" }}>{v}</span>} />
-        {floor >= mine.collapseM && <ReferenceLine y={mine.collapseM} stroke="#1c1914" strokeOpacity={0.6} label={{ value: "collasso", position: "insideBottomLeft", fill: "#1c1914", fontSize: 11 }} />}
+        {floor >= mine.collapseM && <ReferenceLine y={mine.collapseM} stroke="#1c1914" strokeOpacity={0.6} label={{ value: L("collasso", "collapse"), position: "insideBottomLeft", fill: "#1c1914", fontSize: 11 }} />}
         <Line {...LINE} type="linear" dataKey="a" name={labels[0]} stroke={tint(mine)} isAnimationActive={false} />
         <Line {...LINE} type="linear" dataKey="b" name={labels[1]} stroke={tint(theirs)} strokeDasharray="6 4" isAnimationActive={false} />
       </LineChart>
@@ -111,8 +112,8 @@ export function ShockChart({ profile }: { profile: ReturnType<typeof initialShoc
       <LineChart data={profile}>
         <XAxis dataKey="t" {...AXIS} unit=" ms" tickFormatter={(v: number) => n(v, 2)} />
         <YAxis {...AXIS} unit=" MPa" width={64} tickFormatter={(v: number) => n(v, 0)} />
-        <Tooltip formatter={(v) => `${n(Number(v), 2)} MPa`} labelFormatter={(v) => `${n(Number(v), 2)} ms dopo l’arrivo`} />
-        <Line {...LINE} dataKey="p" name="Coda" stroke="#b5523a" />
+        <Tooltip formatter={(v) => `${n(Number(v), 2)} MPa`} labelFormatter={(v) => L(`${n(Number(v), 2)} ms dopo l’arrivo`, `${n(Number(v), 2)} ms after arrival`)} />
+        <Line {...LINE} dataKey="p" name={L("Coda", "Decay")} stroke="#b5523a" />
       </LineChart>
     </Frame>
   );

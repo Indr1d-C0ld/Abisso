@@ -1,3 +1,4 @@
+import { L } from "@/i18n/lang";
 import type { Boat, Family } from "@/data/types";
 import {
   AFT_AT,
@@ -48,11 +49,11 @@ export const G = 9.81;
  * dichiara il dato non disponibile: si usa lo stesso ordine di grandezza del XXI.
  */
 export const BG_M: Record<Family, { m: number; source: string; verified: boolean }> = {
-  II: { m: 0.25, source: "stima sull'ordine del XXI", verified: false },
-  VII: { m: 0.3, source: "stima sull'ordine del XXI", verified: false },
-  IX: { m: 0.3, source: "stima sull'ordine del XXI", verified: false },
-  XB: { m: 0.3, source: "stima sull'ordine del XXI", verified: false },
-  XXI: { m: 0.32, source: "Portsmouth 1946: minimo di specifica 320 mm", verified: true },
+  II: { m: 0.25, source: L("stima sull'ordine del XXI", "estimate of the same order as the XXI"), verified: false },
+  VII: { m: 0.3, source: L("stima sull'ordine del XXI", "estimate of the same order as the XXI"), verified: false },
+  IX: { m: 0.3, source: L("stima sull'ordine del XXI", "estimate of the same order as the XXI"), verified: false },
+  XB: { m: 0.3, source: L("stima sull'ordine del XXI", "estimate of the same order as the XXI"), verified: false },
+  XXI: { m: 0.32, source: L("Portsmouth 1946: minimo di specifica 320 mm", "Portsmouth 1946: specified minimum 320 mm"), verified: true },
 };
 
 /**
@@ -62,11 +63,11 @@ export const BG_M: Record<Family, { m: number; source: string; verified: boolean
  */
 const VIIC_AIR_M3 = 3.9 * 205;
 export const AIR_FREE_M3: Record<Family, { m3: number; source: string; verified: boolean }> = {
-  II: { m3: VIIC_AIR_M3 * (364 / 871), source: "scalata dal VIIC con il dislocamento", verified: false },
-  VII: { m3: VIIC_AIR_M3, source: "M.Dv. 371,181 (1940): 12 × 325 l a 205 at", verified: true },
-  IX: { m3: VIIC_AIR_M3 * (1232 / 871), source: "scalata dal VIIC con il dislocamento", verified: false },
-  XB: { m3: VIIC_AIR_M3 * (2177 / 871), source: "scalata dal VIIC con il dislocamento", verified: false },
-  XXI: { m3: VIIC_AIR_M3 * (1819 / 871), source: "scalata dal VIIC con il dislocamento", verified: false },
+  II: { m3: VIIC_AIR_M3 * (364 / 871), source: L("scalata dal VIIC con il dislocamento", "scaled from the VIIC by displacement"), verified: false },
+  VII: { m3: VIIC_AIR_M3, source: L("M.Dv. 371,181 (1940): 12 × 325 l a 205 at", "M.Dv. 371,181 (1940): 12 × 325 l at 205 at"), verified: true },
+  IX: { m3: VIIC_AIR_M3 * (1232 / 871), source: L("scalata dal VIIC con il dislocamento", "scaled from the VIIC by displacement"), verified: false },
+  XB: { m3: VIIC_AIR_M3 * (2177 / 871), source: L("scalata dal VIIC con il dislocamento", "scaled from the VIIC by displacement"), verified: false },
+  XXI: { m3: VIIC_AIR_M3 * (1819 / 871), source: L("scalata dal VIIC con il dislocamento", "scaled from the VIIC by displacement"), verified: false },
 };
 
 /**

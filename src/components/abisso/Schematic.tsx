@@ -1,3 +1,4 @@
+import { L } from "@/i18n/lang";
 import { boatById } from "@/data/boats";
 import type { SimInput } from "@/data/types";
 import { weaponById } from "@/data/weapons";
@@ -47,21 +48,21 @@ export function Schematic({ input, result }: { input: SimInput; result: SimResul
   const [ux, uz] = trackDir(input.heading);
   return (
     <div className="paper">
-      <h3>Geometria dell’attacco</h3>
+      <h3>{L("Geometria dell’attacco", "Attack geometry")}</h3>
       <p className="note" style={{ color: "inherit" }}>
-        Profilo: la profondità cresce verso il basso. La sagoma è l’inviluppo del modello, messa alla quota dell’asse. Pianta: prua a destra, dritta in basso.
+        {L("Profilo: la profondità cresce verso il basso. La sagoma è l’inviluppo del modello, messa alla quota dell’asse. Pianta: prua a destra, dritta in basso.", "Profile: depth increases downwards. The outline is the model’s envelope, placed at axis depth. Plan: bow to the right, starboard at the bottom.")}
       </p>
-      <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Profilo di profondità del battello e delle cariche">
+      <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={L("Profilo di profondità del battello e delle cariche", "Depth profile of the boat and the charges")}>
         <rect width={w} height={h} fill="#efe6d2" />
         <line x1={pad} y1={Y(0)} x2={w - pad} y2={Y(0)} stroke="#1c1914" strokeWidth="1" />
         <text x={pad} y={Y(0) - 4} fill="#1c1914" fontSize="11">
-          superficie
+          {L("superficie", "surface")}
         </text>
         {!air && (
           <>
             <line x1={pad} y1={Y(boat.collapseM)} x2={w - pad} y2={Y(boat.collapseM)} stroke="#b5523a" strokeDasharray="4 3" />
             <text x={pad} y={Y(boat.collapseM) - 4} fill="#b5523a" fontSize="11">
-              collasso di calcolo
+              {L("collasso di calcolo", "calculated collapse")}
             </text>
           </>
         )}
@@ -72,7 +73,7 @@ export function Schematic({ input, result }: { input: SimInput; result: SimResul
           </g>
         ))}
       </svg>
-      <svg viewBox={`0 0 ${w} ${planH}`} role="img" aria-label="Pianta dello schema">
+      <svg viewBox={`0 0 ${w} ${planH}`} role="img" aria-label={L("Pianta dello schema", "Plan of the pattern")}>
         <rect width={w} height={planH} fill="#efe6d2" />
         <polygon points={plan.join(" ")} fill="none" stroke="#1c1914" strokeWidth="1.4" />
         {result.charges.map((c) => (
@@ -83,12 +84,12 @@ export function Schematic({ input, result }: { input: SimInput; result: SimResul
             <line x1={U(first.x) - ux * 34} y1={Z(first.z) - uz * 34} x2={U(last.x) + ux * 34} y2={Z(last.z) + uz * 34} stroke="#1c1914" strokeDasharray="6 4" />
             <polygon points="0,-5 13,0 0,5" fill="#1c1914" transform={`translate(${U(last.x) + ux * 34} ${Z(last.z) + uz * 34}) rotate(${(Math.atan2(uz, ux) * 180) / Math.PI})`} />
             <text x={pad} y={planH - 8} fill="#1c1914" fontSize="11">
-              tratteggio: rotta dell’aereo
+              {L("tratteggio: rotta dell’aereo", "dashed: aircraft course")}
             </text>
           </>
         )}
         <text x={w - pad - 70} y="18" fill="#1c1914" fontSize="11">
-          prua →
+          {L("prua →", "bow →")}
         </text>
       </svg>
     </div>

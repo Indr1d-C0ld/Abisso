@@ -20,7 +20,7 @@ const browser = await chromium.launch({
 const errors = [];
 const together = process.env.GPU ? 8 : 2;
 const patience = process.env.GPU ? 30_000 : 90_000;
-const shoot = async (name, viewport, steps = []) => {
+const shoot = async (name, viewport, steps = [], file = "") => {
   const page = await browser.newPage({ viewport });
   page.on("console", (m) => m.type() === "error" && errors.push(`${name}: ${m.text().slice(0, 240)}`));
   page.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
@@ -29,11 +29,11 @@ const shoot = async (name, viewport, steps = []) => {
     const view = { quality: "media", finish: steps.length ? "controllo" : "atlantico" };
     await page.addInitScript((v) => localStorage.setItem("abisso.view.v1", v), JSON.stringify(view));
   }
-  await page.goto(url);
+  await page.goto(new URL(file, url).href);
   await page.waitForSelector(".viewport canvas", { state: "attached" });
   await page.waitForTimeout(5000);
   for (const label of steps) {
-    await page.locator("button").getByText(label, { exact: true }).first().click({ force: !process.env.GPU });
+    await page.locator("button, a.lang").getByText(label, { exact: true }).first().click({ force: !process.env.GPU });
     await page.waitForTimeout(1500);
   }
   await page.screenshot({ path: `${out}/${name}.png` });
@@ -52,6 +52,9 @@ const views = [
   () => shoot("archivio", pc, ["Archivio"]),
   () => shoot("casi", pc, ["Casi"]),
   () => shoot("mobile", { width: 390, height: 844 }),
+  () => shoot("en-damage", pc, ["Damage"], "en.html"),
+  // Il passaggio di lingua conserva il caso e la scheda aperta.
+  () => shoot("en-da-italiano", pc, ["Metodo", "English", "Cases"]),
 ];
 await Promise.all(
   Array.from({ length: together }, async () => {

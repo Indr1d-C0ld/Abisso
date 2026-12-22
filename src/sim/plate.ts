@@ -1,3 +1,4 @@
+import { L } from "@/i18n/lang";
 import type { Boat, Family } from "@/data/types";
 import type { ChargeResult, SimResult } from "@/sim/model";
 
@@ -17,11 +18,11 @@ import type { ChargeResult, SimResult } from "@/sim/model";
 
 /** Passo delle ordinate del Druckkörper, m. */
 export const FRAME_SPACING: Record<Family, { m: number; source: string; verified: boolean }> = {
-  II: { m: 0.5, source: "stima di studio: nessuna fonte trovata per il IIB", verified: false },
+  II: { m: 0.5, source: L("stima di studio: nessuna fonte trovata per il IIB", "study estimate: no source found for the IIB"), verified: false },
   VII: { m: 0.6, source: "ONI 1941 (U-570): 23½ in, ≈ 600 mm", verified: true },
   IX: { m: 0.7, source: "Portsmouth 1946, IXC/40: 700 mm", verified: true },
-  XB: { m: 0.8, source: "Navy Instruction 371/184: circa 800 mm", verified: true },
-  XXI: { m: 0.8, source: "Portsmouth 1946, XXI: 800 mm (400 mm alle estremità)", verified: true },
+  XB: { m: 0.8, source: L("Navy Instruction 371/184: circa 800 mm", "Navy Instruction 371/184: about 800 mm"), verified: true },
+  XXI: { m: 0.8, source: L("Portsmouth 1946, XXI: 800 mm (400 mm alle estremità)", "Portsmouth 1946, XXI: 800 mm (400 mm at the ends)"), verified: true },
 };
 
 /** Acciaio St 52 del corpo resistente: snervamento 51 300 psi [P46, IXC/40]. */

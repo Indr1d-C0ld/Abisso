@@ -43,7 +43,7 @@ export function InteriorFit({ boatId, result, planes, timeline }: { boatId: stri
         const s = stationRadii(boat, clampT(mid, boat.loa));
         const phr = Math.max(0.35, s.phr || boat.phDiameter / 2);
         const color = levelColor(c.level);
-        const tubes = c.systems.some((s) => s.includes("tub"));
+        const tubes = c.systems.some((s) => /tub/.test(s) && !/^(nessun|no) /.test(s));
         const plant = c.id === "diesel" || c.id === "elettrici";
         const battery = c.id.startsWith("batt");
         const mines = c.id.startsWith("mine");

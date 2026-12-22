@@ -1,3 +1,4 @@
+import { L } from "@/i18n/lang";
 import type { Boat, Family } from "@/data/types";
 import type { FloodRow, SimResult } from "@/sim/model";
 
@@ -24,10 +25,10 @@ export const NO_CREW: CrewOrders = { pumps: false, drive: false, speedKn: 0 };
 
 /** Che cosa è al lavoro, in poche parole. L'aria alle casse si soffia sempre. */
 export function crewLabel(c: Pick<CrewOrders, "pumps" | "drive">) {
-  if (c.pumps && c.drive) return "Pompe, timoni e motori";
-  if (c.pumps) return "Solo pompe e aria";
-  if (c.drive) return "Solo timoni, motori e aria";
-  return "Solo aria alle casse";
+  if (c.pumps && c.drive) return L("Pompe, timoni e motori", "Pumps, planes and motors");
+  if (c.pumps) return L("Solo pompe e aria", "Pumps and air only");
+  if (c.drive) return L("Solo timoni, motori e aria", "Planes, motors and air only");
+  return L("Solo aria alle casse", "Air into the tanks only");
 }
 
 /** Lo stesso caso con l'altra reazione: chi lotta contro chi soffia soltanto. */
@@ -61,10 +62,10 @@ const IXC: Curve = [
 const scaled = (c: Curve, k: number): Curve => c.map(([h, q]) => [h, q * k]);
 
 export const PUMPS: Record<Family, PumpSet> = {
-  II: { curve: scaled(VIIC, 328 / 871), source: "portata scalata dal VIIC con il dislocamento", verified: false },
+  II: { curve: scaled(VIIC, 328 / 871), source: L("portata scalata dal VIIC con il dislocamento", "capacity scaled from the VIIC by displacement"), verified: false },
   VII: { curve: VIIC, source: "M.Dv. 371,181 (1940)", verified: true },
-  IX: { curve: IXC, source: "Skizzenbuch IXC e Portsmouth 1946", verified: true },
-  XB: { curve: IXC, source: "assunte uguali a quelle del IXC", verified: false },
+  IX: { curve: IXC, source: L("Skizzenbuch IXC e Portsmouth 1946", "IXC Skizzenbuch and Portsmouth 1946"), verified: true },
+  XB: { curve: IXC, source: L("assunte uguali a quelle del IXC", "assumed equal to those of the IXC"), verified: false },
   // Due pompe profonde da 101 gpm (88 misurati a 300 m) e una bassa da 308–440 gpm fino a 30 m.
   XXI: {
     curve: [
@@ -134,10 +135,10 @@ export type Planes = {
 
 const viicArea = (loa: number) => (loa / 67.1) ** 2;
 export const PLANES: Record<Family, Planes> = {
-  II: { fore: 4.8 * viicArea(42.7), aft: 4.5 * viicArea(42.7), foreMax: 30 * rad, aftUp: 25 * rad, aftDown: 35 * rad, source: "scalati dal VIIC con la lunghezza", verified: false },
+  II: { fore: 4.8 * viicArea(42.7), aft: 4.5 * viicArea(42.7), foreMax: 30 * rad, aftUp: 25 * rad, aftDown: 35 * rad, source: L("scalati dal VIIC con la lunghezza", "scaled from the VIIC by length"), verified: false },
   VII: { fore: 4.8, aft: 4.5, foreMax: 30 * rad, aftUp: 25 * rad, aftDown: 35 * rad, source: "M.Dv. 371,181 (1940)", verified: true },
   IX: { fore: 5.68, aft: 5.12, foreMax: 25 * rad, aftUp: 30 * rad, aftDown: 30 * rad, source: "Portsmouth 1946, 2G-9C S22", verified: true },
-  XB: { fore: 5.68 * (89.8 / 76.8) ** 2, aft: 5.12 * (89.8 / 76.8) ** 2, foreMax: 25 * rad, aftUp: 30 * rad, aftDown: 30 * rad, source: "scalati dal IXC con la lunghezza", verified: false },
+  XB: { fore: 5.68 * (89.8 / 76.8) ** 2, aft: 5.12 * (89.8 / 76.8) ** 2, foreMax: 25 * rad, aftUp: 30 * rad, aftDown: 30 * rad, source: L("scalati dal IXC con la lunghezza", "scaled from the IXC by length"), verified: false },
   XXI: { fore: 4.385, aft: 5.964, foreMax: 28 * rad, aftUp: 28 * rad, aftDown: 28 * rad, source: "Portsmouth 1946, 2G-21 S22", verified: true },
 };
 /** Posizione delle coppie lungo lo scafo, frazione della lunghezza (letta sui modelli e sui piani). */
@@ -163,10 +164,10 @@ export function planeLiftT(family: Family, u: number) {
 
 /** Potenza elettrica oraria totale, kW, e rendimento propulsivo (ipotesi) alla velocità massima. */
 export const MOTOR_KW: Record<Family, { kw: number; source: string; verified: boolean }> = {
-  II: { kw: 265, source: "sintesi correnti: 2 × 180 PS", verified: false },
-  VII: { kw: 552, source: "M.Dv. 371,181: 2 × 276 kW per 60 min", verified: true },
-  IX: { kw: 736, source: "sintesi correnti: 2 × 500 PS", verified: false },
-  XB: { kw: 809, source: "sintesi correnti: 2 × 550 PS", verified: false },
+  II: { kw: 265, source: L("sintesi correnti: 2 × 180 PS", "current summaries: 2 × 180 PS"), verified: false },
+  VII: { kw: 552, source: L("M.Dv. 371,181: 2 × 276 kW per 60 min", "M.Dv. 371,181: 2 × 276 kW for 60 min"), verified: true },
+  IX: { kw: 736, source: L("sintesi correnti: 2 × 500 PS", "current summaries: 2 × 500 PS"), verified: false },
+  XB: { kw: 809, source: L("sintesi correnti: 2 × 550 PS", "current summaries: 2 × 550 PS"), verified: false },
   XXI: { kw: 3684, source: "Portsmouth 1946: 2 × 2470 HP", verified: true },
 };
 export const PROP_EFF = 0.6;
@@ -207,6 +208,15 @@ export function blowSplit(boat: Boat, blownT: number, weightMomentTm: number) {
 }
 
 export type LossWhat = "corrente" | "motori" | "timoni" | "timoni di prora" | "timoni di poppa" | "pompe";
+/** `what` identifica la perdita nel codice; qui come si scrive. */
+export const LOSS_LABEL: Record<LossWhat, string> = {
+  corrente: L("corrente", "power"),
+  motori: L("motori", "motors"),
+  timoni: L("timoni", "hydroplanes"),
+  "timoni di prora": L("timoni di prora", "bow planes"),
+  "timoni di poppa": L("timoni di poppa", "stern planes"),
+  pompe: L("pompe", "pumps"),
+};
 export type Loss = { what: LossWhat; why: string; t: number };
 
 /** Che cosa funziona ancora, dato il danno e il riempimento dei locali. Ciò che si perde resta perso. */
@@ -242,19 +252,19 @@ export class Plant {
     const wet = (id: string) => (fills[this.rows.findIndex((r) => r.id === id)] ?? 0) > DROWNED_FILL;
     const broken = (id: string) => this.level.get(id) === "rottura";
     if (this.banks.length && this.banks.every((id) => broken(id) || wet(id)))
-      this.lose("power", "corrente", this.banks.length > 1 ? "entrambe le batterie fuori uso" : "la batteria è fuori uso", t);
+      this.lose("power", "corrente", this.banks.length > 1 ? L("entrambe le batterie fuori uso", "both batteries out of action") : L("la batteria è fuori uso", "the battery is out of action"), t);
     if (broken("centrale") || wet("centrale")) {
-      const why = broken("centrale") ? "centrale sfondata" : "centrale allagata";
+      const why = broken("centrale") ? L("centrale sfondata", "control room breached") : L("centrale allagata", "control room flooded");
       this.lose("pumps", "pompe", why, t);
       this.lose("station", "timoni", why, t);
     }
-    if (!this.power) this.lose("pumps", "pompe", "manca la corrente", t);
-    if (broken(this.motorRoom) || wet(this.motorRoom)) this.lose("motors", "motori", broken(this.motorRoom) ? "sala motori sfondata" : "sala motori allagata", t);
+    if (!this.power) this.lose("pumps", "pompe", L("manca la corrente", "no electrical power"), t);
+    if (broken(this.motorRoom) || wet(this.motorRoom)) this.lose("motors", "motori", broken(this.motorRoom) ? L("sala motori sfondata", "motor room breached") : L("sala motori allagata", "motor room flooded"), t);
     if (this.zone.get("poppa") === "rottura") {
-      this.lose("aft", "timoni di poppa", "poppa sfondata", t);
-      this.lose("motors", "motori", "assi ed eliche colpiti", t);
+      this.lose("aft", "timoni di poppa", L("poppa sfondata", "stern breached"), t);
+      this.lose("motors", "motori", L("assi ed eliche colpiti", "shafts and propellers hit"), t);
     }
-    if (!this.power) this.lose("motors", "motori", "manca la corrente", t);
-    if (this.zone.get("prua") === "rottura") this.lose("fore", "timoni di prora", "prua sfondata", t);
+    if (!this.power) this.lose("motors", "motori", L("manca la corrente", "no electrical power"), t);
+    if (this.zone.get("prua") === "rottura") this.lose("fore", "timoni di prora", L("prua sfondata", "bow breached"), t);
   }
 }

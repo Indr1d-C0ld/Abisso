@@ -1,3 +1,4 @@
+import { L, LOCALE } from "@/i18n/lang";
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef } from "react";
@@ -203,8 +204,8 @@ export function ShockFronts({
         const p = coleMPa(result.weq, r);
         tag.current.textContent =
           r < 1
-            ? "Campo vicino: Cole non vale sotto il metro"
-            : `${ms.toLocaleString("it-IT", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} ms · ${p.toLocaleString("it-IT", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MPa${r >= primary.slantPh ? " · sul cilindro" : ""}`;
+            ? L("Campo vicino: Cole non vale sotto il metro", "Near field: Cole does not hold below one metre")
+            : `${ms.toLocaleString(LOCALE, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} ms · ${p.toLocaleString(LOCALE, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MPa${r >= primary.slantPh ? L(" · sul cilindro", " · on the cylinder") : ""}`;
       }
     }
   });

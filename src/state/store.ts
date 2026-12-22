@@ -1,3 +1,4 @@
+import { L } from "@/i18n/lang";
 import { ALL_BOATS, boatById } from "@/data/boats";
 import { EVENTS } from "@/data/events";
 import type { Era, PatternId, SimInput } from "@/data/types";
@@ -33,7 +34,8 @@ export type SavedCase = {
   outcome: string;
 };
 
-type Tab = "studio" | "casi" | "archivio" | "metodo";
+const TAB_IDS = ["studio", "casi", "archivio", "metodo"] as const;
+type Tab = (typeof TAB_IDS)[number];
 type Mobile = "model" | "data" | "result";
 type Cam = "quarter" | "beam" | "bow" | "stern" | "top" | "keel";
 export type Finish = "controllo" | "atlantico";
@@ -230,18 +232,22 @@ export const useAbisso = create<State>((set, get) => ({
     get().openLink();
   },
   openLink: () => {
-    const found = decodeCase(window.location.hash);
+    const hash = window.location.hash;
+    const found = decodeCase(hash);
     if (!found) return;
     // Il caso è ormai nello stato: lasciarlo nell'indirizzo lo riaprirebbe a ogni ricarica,
     // sopra le modifiche fatte nel frattempo.
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    if (found === "guasto") return set({ linkNote: "Il link non è valido o viene da un'altra versione: resta aperto il tuo ultimo caso." });
+    if (found === "guasto") return set({ linkNote: L("Il link non è valido o viene da un'altra versione: resta aperto il tuo ultimo caso.", "The link is not valid or comes from another version: your last case stays open.") });
     if ("eventId" in found) get().loadEvent(found.eventId);
     else {
       get().patch({ ...DEFAULT_INPUT, ...found.input });
       set({ eventId: null, tab: "studio", reportTab: "esito" });
     }
-    set({ linkNote: "Caso aperto da un link." });
+    // Chi arriva dall'altra lingua ritrova la sua scheda, e non ha aperto nessun link.
+    const from = new URLSearchParams(hash.slice(1)).get("lingua");
+    const tab = TAB_IDS.find((t) => t === from);
+    set(tab ? { tab } : { linkNote: L("Caso aperto da un link.", "Case opened from a link.") });
   },
   dismissLinkNote: () => set({ linkNote: null }),
   patch: (p) => {
@@ -352,12 +358,12 @@ export const useAbisso = create<State>((set, get) => ({
 }));
 
 export const CAM_LABEL: Record<Cam, string> = {
-  quarter: "Tre quarti",
-  beam: "Traverso",
-  bow: "Prua",
-  stern: "Poppa",
-  top: "Alto",
-  keel: "Chiglia",
+  quarter: L("Tre quarti", "Three-quarter"),
+  beam: L("Traverso", "Abeam"),
+  bow: L("Prua", "Bow"),
+  stern: L("Poppa", "Stern"),
+  top: L("Alto", "Above"),
+  keel: L("Chiglia", "Keel"),
 };
 
 export { PATTERN_LABEL };

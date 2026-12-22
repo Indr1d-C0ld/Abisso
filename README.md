@@ -1,5 +1,7 @@
 # ABISSO
 
+*Italiano · [English](README.en.md)*
+
 **Studio analitico del danno da carica di profondità sugli U-Boot della seconda guerra
 mondiale** (Atlantico settentrionale, 1939–1945).
 
@@ -7,7 +9,7 @@ Un modello fisico costruito sulla letteratura aperta, una scena 3D che ricostrui
 tempo lo scoppio e le sue conseguenze, e un archivio di casi storici in cui ciò che è
 documentato resta sempre separato da ciò che è ipotesi.
 
-**Online: <https://timrouter.dns.army/abisso/>**
+**Online: <https://timrouter.dns.army/abisso/>** (in inglese: <https://timrouter.dns.army/abisso/en.html>)
 
 [![Test](https://github.com/Indr1d-C0ld/Abisso/actions/workflows/test.yml/badge.svg)](https://github.com/Indr1d-C0ld/Abisso/actions/workflows/test.yml)
 
@@ -46,6 +48,7 @@ documentato resta sempre separato da ciò che è ipotesi.
 - **Emerge in un mare vero**: onde, cielo coperto, schiuma dove lo scafo taglia l'acqua,
   chiazza di nafta che smorza le increspature.
 - **Esporta** immagini PNG e video WebM a 30 fotogrammi al secondo, tutto nel browser.
+- **Parla italiano e inglese**: il link in alto a destra cambia lingua e conserva il caso e la scheda aperta.
 
 ## Interfaccia
 
@@ -132,21 +135,24 @@ Serve Node.js 22.15 o successivo.
 
 ```bash
 npm install
-npm run dev        # http://localhost:8080
-npm test           # 115 test: calibrazione, catalogo, fisica, casi storici, armi aeree, equipaggio, video, interfaccia, resa, link, probabilità, caricamento
+npm run dev        # http://localhost:8080 in italiano, http://localhost:8080/en.html in inglese
+npm test           # 120 test: calibrazione, catalogo, fisica, casi storici, armi aeree, equipaggio, video, interfaccia, resa, link, probabilità, caricamento, lingue
 npm run build      # controllo dei tipi + sito statico in dist/
 npm run smoke      # screenshot headless (richiede `npm run preview` attivo)
 node scripts/comprimi-modelli.mjs   # comprime i GLB nuovi in public/models
 ```
 
-**Che cosa si scarica.** All'apertura circa 1,9 MB: interfaccia, motore 3D, il battello e l'arma del
+**Che cosa si scarica.** All'apertura circa 2 MB: interfaccia, motore 3D, il battello e l'arma del
 caso. Comandi e report compaiono mentre il motore 3D è ancora in viaggio; altri modelli, galleria e
 grafici arrivano quando servono. I modelli sono compressi con `EXT_meshopt_compression`, con uno
 scarto di posizione sotto il millimetro.
 
 Il build è un sito statico con base relativa: si serve da qualunque cartella. I font sono
-ospitati localmente, senza risorse esterne a runtime. L'interfaccia è in italiano ed è
-pensata per PC.
+ospitati localmente, senza risorse esterne a runtime. L'interfaccia è pensata per PC.
+
+**Lingue.** `index.html` è in italiano ed `en.html` in inglese, con lo stesso programma: la lingua la dice
+`<html lang>`. Nei sorgenti ogni testo si scrive `L("italiano", "English")`, le due versioni una accanto
+all'altra, e un test fallisce se ne manca una. I commenti del codice e le note sulle fonti in `docs/` sono in italiano.
 
 ## Il modello fisico
 
@@ -211,6 +217,7 @@ Le fonti complete, con pagine e collegamenti, sono in:
 | `src/sim/odds.ts` | Probabilità di colpo: 8.000 attacchi con gli errori di mira dell'epoca |
 | `src/sim/airdrop.ts`, `src/sim/fall.ts` | Sgancio dall'aereo: caduta, rotta, battello a galla |
 | `src/state/link.ts` | Un caso in un indirizzo, da condividere |
+| `src/i18n/lang.ts` | Lingua della pagina e `L(italiano, inglese)` |
 | `src/sim/shape.ts` | Geometria parametrica degli scafi per famiglia |
 | `src/render/` | Shader del danno, mare e cielo, post-processing, effetti, esportazione (`webm.ts` scrive il contenitore) |
 | `src/components/abisso/` | Interfaccia: `Controls`, `Viewport`, `Report`, casi, archivio, metodo |

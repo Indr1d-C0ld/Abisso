@@ -1,3 +1,4 @@
+import { L } from "@/i18n/lang";
 import type { Boat, SimInput } from "@/data/types";
 import { bubbleRadius, type SimResult } from "@/sim/model";
 import { nearestPhPoint } from "@/sim/shape";
@@ -72,11 +73,11 @@ export function migrationProfile(u: number) {
 export type JetRegime = "scafo-attaccata" | "scafo" | "alto" | "basso" | "debole";
 
 export const JET_LABEL: Record<JetRegime, string> = {
-  "scafo-attaccata": "la bolla collassa sulla lamiera",
-  scafo: "getto contro lo scafo",
-  alto: "getto verso l'alto (galleggiamento)",
-  basso: "getto verso il basso (superficie vicina)",
-  debole: "bolla quasi sferica",
+  "scafo-attaccata": L("la bolla collassa sulla lamiera", "the bubble collapses onto the plating"),
+  scafo: L("getto contro lo scafo", "jet against the hull"),
+  alto: L("getto verso l'alto (galleggiamento)", "jet upwards (buoyancy)"),
+  basso: L("getto verso il basso (superficie vicina)", "jet downwards (surface nearby)"),
+  debole: L("bolla quasi sferica", "almost spherical bubble"),
 };
 
 export type BubbleHull = {
@@ -172,13 +173,13 @@ export function surfaceEffect(wKg: number, depthM: number) {
   const rmax = bubbleRadius(wKg, d);
   const ratio = d / rmax;
   let kind: string;
-  if (ratio > 40) kind = "nessun effetto visibile";
-  else if (ratio > 25) kind = "risalita d'acqua (upwelling)";
-  else if (ratio > 7) kind = "cupola e mammellone d'acqua";
-  else if (ratio > 4) kind = "mammellone che diventa pennacchio";
-  else if (ratio > 1) kind = "anello di pennacchi";
-  else if (ratio > 0.2) kind = "colonna con getto centrale";
-  else kind = "colonna con fumo (sfiato)";
+  if (ratio > 40) kind = L("nessun effetto visibile", "no visible effect");
+  else if (ratio > 25) kind = L("risalita d'acqua (upwelling)", "upwelling");
+  else if (ratio > 7) kind = L("cupola e mammellone d'acqua", "dome and mound of water");
+  else if (ratio > 4) kind = L("mammellone che diventa pennacchio", "mound turning into a plume");
+  else if (ratio > 1) kind = L("anello di pennacchi", "ring of plumes");
+  else if (ratio > 0.2) kind = L("colonna con getto centrale", "column with a central jet");
+  else kind = L("colonna con fumo (sfiato)", "column with smoke (venting)");
   // Velocità iniziale della cupola sulla verticale [M86, eq. 15]: u = 2 P_m / (ρ c),
   // con il picco di Cole alla profondità di scoppio.
   const pm = 52.16e6 * Math.pow(Math.cbrt(Math.max(0, wKg)) / d, 1.13);

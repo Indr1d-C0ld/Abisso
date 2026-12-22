@@ -1,3 +1,4 @@
+import { L, LOCALE } from "@/i18n/lang";
 import { OrbitControls, useGLTF } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import { Component, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -83,8 +84,8 @@ function Dimensions({ entry }: { entry: Entry }) {
   const boat = BOATS.find((b) => b.id === entry.id.split("@")[0])!;
   return (
     <p className="note">
-      Catalogo: {boat.loa.toLocaleString("it-IT")} m × {boat.beam.toLocaleString("it-IT")} m, pescaggio{" "}
-      {boat.draft.toLocaleString("it-IT")} m. In ottone lo scafo parametrico su cui gira il calcolo del danno.
+      {L(<>Catalogo: {boat.loa.toLocaleString(LOCALE)} m × {boat.beam.toLocaleString(LOCALE)} m, pescaggio{" "}
+      {boat.draft.toLocaleString(LOCALE)} m. In ottone lo scafo parametrico su cui gira il calcolo del danno.</>, <>Catalogue: {boat.loa.toLocaleString(LOCALE)} m × {boat.beam.toLocaleString(LOCALE)} m, draught {boat.draft.toLocaleString(LOCALE)} m. In brass, the parametric hull on which the damage is calculated.</>)}
     </p>
   );
 }
@@ -112,7 +113,7 @@ class GlBoundary extends Component<{ children: ReactNode }, { bad: boolean }> {
     return { bad: true };
   }
   render() {
-    return this.state.bad ? <p className="note">Vista 3D non disponibile in questo browser.</p> : this.props.children;
+    return this.state.bad ? <p className="note">{L("Vista 3D non disponibile in questo browser.", "3D view not available in this browser.")}</p> : this.props.children;
   }
 }
 
@@ -132,14 +133,14 @@ export function ModelGallery() {
     <section className="gallery">
       <div className="gallery-bar">
         <label className="field">
-          <span>Modello</span>
+          <span>{L("Modello", "Model")}</span>
           <select className="select" value={key} onChange={(e) => setKey(e.target.value)}>
-            <optgroup label="Battelli">
+            <optgroup label={L("Battelli", "Boats")}>
               {ENTRIES.filter((e) => e.kind === "boat").map((e) => (
                 <option key={e.id} value={`boat:${e.id}`}>{e.label}</option>
               ))}
             </optgroup>
-            <optgroup label="Ordigni">
+            <optgroup label={L("Ordigni", "Weapons")}>
               {ENTRIES.filter((e) => e.kind === "charge").map((e) => (
                 <option key={e.id} value={`charge:${e.id}`}>{e.label}</option>
               ))}
@@ -148,7 +149,7 @@ export function ModelGallery() {
         </label>
         {entry.kind === "boat" && (
           <button type="button" className="chip" data-on={overlay} onClick={() => setOverlay(!overlay)}>
-            Scafo di calcolo
+            {L("Scafo di calcolo", "Calculation hull")}
           </button>
         )}
       </div>
