@@ -101,7 +101,7 @@ Hedgehog, Squid).
 
 ## Avvio
 
-Serve Node.js 22 o successivo.
+Serve Node.js 22.15 o successivo.
 
 ```bash
 npm install
