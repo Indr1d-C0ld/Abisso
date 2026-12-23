@@ -22,6 +22,8 @@ export type Boat = {
   phLength: number;
   phKnown: boolean;
   phDiameter: number;
+  /** Rastremazione alle estremità: lunghezza, m, e raggio alla calotta in frazione di quello a centro nave. */
+  phTaper: { aftM: number; aftK: number; foreM: number; foreK: number };
   plateMm: number;
   /** Profondità di collasso usata dal modello, in metri. */
   collapseM: number;

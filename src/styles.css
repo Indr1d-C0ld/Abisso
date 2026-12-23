@@ -995,6 +995,9 @@ table.compare tr[data-diff="true"] td { background: rgba(181, 82, 58, 0.14); }
   white-space: nowrap;
 }
 .tools { pointer-events: auto; margin-left: auto; }
+.rooms-bar .tools { margin-left: 0; flex-wrap: wrap; }
+.rooms-bar .swatch { display: inline-block; vertical-align: baseline; margin-right: 0.15rem; border: 1px solid #ffffff4d; }
+.rooms-hint { font-size: 0.8rem; color: #e8e2d2; text-shadow: 0 1px 3px #000, 0 0 10px #000; margin-right: auto; }
 .viewport { container-type: inline-size; }
 @container (max-width: 780px) {
   .overlay-title { display: none; }

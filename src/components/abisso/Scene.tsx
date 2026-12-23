@@ -1,6 +1,6 @@
 import { OrbitControls, useProgress } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { CameraRig, CameraShare, EYE, GuidedCamera, type Focus } from "@/components/abisso/scene/cameras";
 import { Hull } from "@/components/abisso/scene/Hull";
@@ -18,12 +18,16 @@ import { Environment } from "@/render/environment";
 import { createLook, LookContext } from "@/render/look";
 import { usePlayer } from "@/render/player";
 import { PostFX } from "@/render/PostFX";
+import { TOWER, useVisit } from "@/render/visit";
 import { Atlantic } from "@/render/water/Atlantic";
 import { hydroAt } from "@/sim/hydrostatics";
 import type { HullProbe, SimResult } from "@/sim/model";
 import { responseReport } from "@/sim/response";
 import { stationRadii } from "@/sim/shape";
+import type { InteriorView } from "@/state/store";
 import { buildTimeline, displayToReal, samePhase, type Timeline } from "@/sim/timeline";
+
+const Visit = lazy(() => import("@/components/abisso/scene/Visit"));
 
 function contactOnPh(boatId: string, x: number, y: number, z: number) {
   const boat = boatById(boatId);
@@ -91,7 +95,7 @@ function Stage({
   xray: boolean;
   cut: boolean;
   spheres: boolean;
-  interior: boolean;
+  interior: InteriorView;
   cam: string;
   shot: number;
   finish: "controllo" | "atlantico";
@@ -103,12 +107,34 @@ function Stage({
   const mid = stationRadii(boat, 0.5);
   const { scene, gl, camera } = useThree();
   const atlantic = finish === "atlantico";
+  const visit = interior === "visita";
   const look = useMemo(() => createLook(), []);
   useLayoutEffect(() => {
     look.uWet.value = look.uGrit.value = atlantic ? 1 : 0;
     if (!atlantic) look.uAbove.value = 0;
   }, [look, atlantic]);
   const [focus, setFocus] = useState<Focus>(null);
+  // Spaccato: scegliere un locale porta la camera davanti al suo fianco aperto.
+  const goal = useVisit((s) => s.goal);
+  const seen = useRef(goal?.n ?? 0);
+  useEffect(() => {
+    if (!goal || goal.n === seen.current || follow) return;
+    seen.current = goal.n;
+    if (interior !== "spaccato") return;
+    usePlayer.getState().setGuided(false);
+    const c = result.compartments.find((q) => q.id === (goal.id === TOWER ? "centrale" : goal.id));
+    const hull = scene.getObjectByName("battello");
+    if (!c || !hull) return;
+    const tower = goal.id === TOWER;
+    const x = tower ? (boat.towerAt - 0.5) * boat.loa : (c.x0 + c.x1) / 2;
+    const y = tower ? boat.phDiameter / 2 + 0.9 : 0;
+    const s = camera.position.z < 0 ? -1 : 1;
+    const wide = Math.max(0.9, (camera as THREE.PerspectiveCamera).aspect);
+    const d = tower ? 5.5 : Math.max(boat.phDiameter * 1.5, (c.x1 - c.x0) / (0.72 * wide));
+    const at = hull.localToWorld(new THREE.Vector3(x, y - d * 0.06, 0));
+    const from = hull.localToWorld(new THREE.Vector3(x + d * 0.1, y + d * 0.1, s * d));
+    setFocus((f) => ({ x: at.x, y: at.y, z: at.z, n: (f?.n ?? 0) + 1, from: [from.x, from.y, from.z] }));
+  }, [goal, interior, follow, result, boat, camera, scene]);
   const timeline = useMemo(() => buildTimeline(input, result), [input, result]);
   // Quota viva dell'asse (Fase 4): il battello resta al centro, il mare si sposta. Si legge
   // nei fotogrammi, senza ridisegnare React.
@@ -165,7 +191,7 @@ function Stage({
     <LookContext.Provider value={look}>
       <Environment mode={finish} look={look} depth={liveDepth} />
       {atlantic ? (
-        <Atlantic depth={liveDepth} loa={boat.loa} beam={boat.beam} sea={sea} quality={quality} oil={oil} pitch={livePitch} halfHeight={mid.ry} />
+        <Atlantic depth={liveDepth} loa={boat.loa} beam={boat.beam} sea={sea} quality={quality} oil={oil} pitch={livePitch} halfHeight={mid.ry} inside={visit} />
       ) : (
         <>
           <hemisphereLight args={["#f7f4ee", "#9aa59c", 0.3]} />
@@ -174,11 +200,16 @@ function Stage({
           <directionalLight position={[0, -18, 20]} intensity={0.28} color="#d7c7a4" />
         </>
       )}
-      <PostFX mode={finish} quality={quality} timeline={timeline} />
+      <PostFX mode={finish} quality={quality} timeline={timeline} rooms={visit ? "visita" : interior === "spaccato" ? "spaccato" : null} />
       {!follow && <CameraRig cam={cam} loa={boat.loa} focus={focus} />}
       {!follow && <GuidedCamera timeline={timeline} loa={boat.loa} />}
+      {visit && !follow && (
+        <Suspense fallback={null}>
+          <Visit boat={boat} timeline={timeline} />
+        </Suspense>
+      )}
       <CameraShare follow={follow} />
-      <Hull boatId={boat.id} era={input.era} finish={finish} result={result} xray={xray} cut={cut} interior={interior} skin={skin} afloat={atlantic && sea} timeline={timeline} report={report} onHit={onHit} onFocus={(x, y, z) => setFocus((f) => ({ x, y, z, n: (f?.n ?? 0) + 1 }))}>
+      <Hull boatId={boat.id} era={input.era} finish={finish} result={result} xray={xray} cut={cut} interior={interior} skin={skin} afloat={atlantic && sea} timeline={timeline} report={report} main={!follow} onHit={onHit} onFocus={(x, y, z) => setFocus((f) => ({ x, y, z, n: (f?.n ?? 0) + 1 }))}>
         {/* Dentro lo scafo: anelli e punto letto seguono assetto e beccheggio. */}
         {sel && (
           <group>
@@ -220,6 +251,7 @@ function Stage({
       )}
       {!follow && <OrbitControls
         makeDefault
+        enabled={!visit}
         zoomToCursor
         enableDamping
         dampingFactor={0.12}
@@ -261,7 +293,7 @@ export function Scene({
   xray: boolean;
   cut: boolean;
   spheres: boolean;
-  interior: boolean;
+  interior: InteriorView;
   cam: string;
   shot: number;
   finish: "controllo" | "atlantico";
@@ -280,7 +312,7 @@ export function Scene({
         onCreated={({ camera }) => camera.lookAt(0, 0.4, 0)}
         onPointerMissed={() => onMiss()}
         // Toccare la vista restituisce la camera a chi guarda.
-        onPointerDown={() => usePlayer.getState().guided && usePlayer.getState().setGuided(false)}
+        onPointerDown={() => interior !== "visita" && usePlayer.getState().guided && usePlayer.getState().setGuided(false)}
       >
         <Stage
           input={input}

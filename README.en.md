@@ -30,6 +30,8 @@ always kept apart from what is assumed.
   frames, paint blown down to primer and bare steel around the burst, tears with rolled edges and
   broken frames, debris, water in the compartments, load on the bulkheads, chlorine in the battery
   rooms, oil on the surface.
+- **Lets you step inside**: furnished compartments for all five families, seen in cutaway or walked
+  through on foot, with tears, jets of water, darkness and chlorine where the calculation puts them.
 - **Sums up** the attack at the top of the report (distance, rupture radius, flooded compartments,
   water, trim, fate) and keeps the detail in four tabs: *Outcome*, *Damage*, *Physics*, *Sources*.
 - **Responds as you experiment**: when you move a slider the reconstruction stays at the moment you
@@ -63,9 +65,30 @@ The attack on the left, the reconstruction with the view controls in the middle,
 | `←` `→` | half a second back or forward; with `Shift`, one frame |
 | `Home` `End` | to the start or the end |
 | `1`–`6`, `R` | fixed cameras, director |
-| `A`, `I`, `S`, `L` | look, interior structure, damage thresholds, legend |
+| `A`, `S`, `L` | look, damage thresholds, legend |
+| `I`, `V` | cutaway, walk-through (`W` `S` to walk, `A` `D` to turn, `Esc` to leave) |
 | `H`, `F` | hide the panels, full screen |
 | `?` | complete list |
+
+## Interiors
+
+![A VIIC with its side removed, stern to bow, and the control room up close](docs/img/spaccato.jpg)
+
+**Cutaway**: the side facing you disappears and leaves the compartments, from the electric motors to the bow torpedoes.
+**Walk-through**: you walk inside, from one bulkhead to the next, and climb into the conning tower.
+
+![Six compartments: control room, engine room, officers and radio, bow torpedoes of the VIIC; control room of the XXI; mine shafts of the XB](docs/img/interni.jpg)
+
+The bulkheads are at the frames given by the German manuals and the 1946 reports. Putting them in the right place
+also corrected the calculation: flooding and trim depend on where one compartment ends and the next begins.
+
+![The breached control room by torchlight; the same room flooded; chlorine in the battery compartment](docs/img/interni-danno.jpg)
+
+The damage is the same as seen from outside. Where the plating gives way the petals open, the jet comes in and the
+lamps fail. The water rises as calculated, the gauges show depth and trim, and in the dark you go by torchlight.
+
+The Type II and many details of the XXI are reconstructed: what was read and what was inferred is listed in
+[`docs/FONTI-INTERNI.md`](docs/FONTI-INTERNI.md) (in Italian).
 
 ## Hit probability
 
@@ -81,7 +104,7 @@ position is already half a minute old; Hedgehog and Squid fire ahead and miss by
 
 Four depth bombs (British Mark VIII and XI, American Mark 17 and 47), from one to eight in a stick, with
 course and interval of your choice. The damage formula is the same as for ship weapons, untouched. With the
-aiming errors measured on photographs from 1943, four bombs on a boat in sight give a loss in 26–33% of cases;
+aiming errors measured on photographs from 1943, four bombs on a boat in sight give a loss in 28–39% of cases, depending on course;
 British aircraft achieved 28%.
 
 Four real cases: U-570, which surrendered to a Hudson; U-701, sunk by an A-29 off Cape Hatteras; U-569 and
@@ -92,8 +115,8 @@ U-118, hit by Avengers from the escort carrier Bogue.
 ![Bow and stern planes tilted by the calculation; chart of depth with and without the crew's response](docs/img/pompe-timoni-en.jpg)
 
 The same VIIC, the same attack at 14 m. If the crew pumps, steers and goes to full ahead, the boat surfaces in two
-minutes. If it only blows air into the tanks, the boat nearly reaches the surface, plunges again and passes collapse
-depth. The pumps alone count for little: at 70 m they balance a 6 cm² hole. Speed matters more, because the
+minutes. If it only blows air into the tanks, the boat rises a little, plunges again and passes collapse depth within
+three minutes. The pumps alone count for little: at 70 m they balance a 6 cm² hole. Speed matters more, because the
 planes push with its square.
 
 When a compartment is lost, so is its equipment: control room breached, no pumps and no planes; batteries under
@@ -106,7 +129,7 @@ water, no power. On screen the planes tilt by the calculated angles and the prop
 | ![Atlantic look](docs/img/studio-atlantico.jpg) | ![Damage thresholds](docs/img/soglie.jpg) |
 | *Atlantic* look: water, light and particles change with depth. | *Damage thresholds*: rupture, flooding, leaks and shock around the charge. |
 | ![Flooding](docs/img/allagamento.jpg) | ![Implosion](docs/img/implosione.jpg) |
-| Water in the compartments with a level free surface, boat at 43° of trim. | Beyond collapse depth: sections crushed between bays and a cloud of air. |
+| Cutaway in the *Inspection* look: water in the compartments with a level free surface. | Beyond collapse depth: sections crushed between bays and a cloud of air. |
 
 | ![Flash](docs/img/lampo.jpg) | ![Bubble](docs/img/bolla.jpg) |
 |---|---|
@@ -138,7 +161,7 @@ Node.js 22.15 or later is required.
 ```bash
 npm install
 npm run dev        # http://localhost:8080 in Italian, http://localhost:8080/en.html in English
-npm test           # 120 tests: calibration, catalogue, physics, historical cases, air weapons, crew, video, interface, rendering, links, probability, loading, languages
+npm test           # 129 tests: calibration, catalogue, physics, historical cases, air weapons, crew, interiors, video, interface, rendering, links, probability, loading, languages
 npm run build      # type check + static site in dist/
 npm run smoke      # headless screenshots (needs `npm run preview` running)
 node scripts/comprimi-modelli.mjs   # compresses new GLBs in public/models
@@ -184,6 +207,7 @@ The complete sources, with pages and links, are in these notes (in Italian):
 - [`docs/FONTI-LAMIERA.md`](docs/FONTI-LAMIERA.md): plating, frames, thicknesses, petalling
 - [`docs/FONTI-CONSEGUENZE.md`](docs/FONTI-CONSEGUENZE.md): water, trim, chlorine, oil, implosion
 - [`docs/FONTI-POMPE-TIMONI.md`](docs/FONTI-POMPE-TIMONI.md): pumps, planes, motors, conduct of the crew
+- [`docs/FONTI-INTERNI.md`](docs/FONTI-INTERNI.md): bulkheads, compartments, furnishings, what is reconstructed
 - [`docs/FONTI-PROBABILITA.md`](docs/FONTI-PROBABILITA.md): aiming errors, hit probability, comparison with the war
 - [`docs/FONTI-ARMI-AEREE.md`](docs/FONTI-ARMI-AEREE.md): bombs, release, aircraft aiming errors, cases, surfaced boat
 - [`docs/PIANO-MOTORE-DANNI.md`](docs/PIANO-MOTORE-DANNI.md): plan of the phases and their status
@@ -203,6 +227,7 @@ The complete sources, with pages and links, are in these notes (in Italian):
 - The hit probability is more optimistic than history, above all for Hedgehog.
 - For the air-dropped bombs the sinking speed in water was not found: 3 m/s is an estimate. All aircraft attack from
   30 m at 175 knots, even in the cases where the real one did otherwise.
+- Interiors: the layout of the Type II and many details of the XXI are reconstructed; where the joints leak is an assumption.
 - The sea bed, list to one side, gunfire, rockets and homing torpedoes are not modelled.
 
 ## Structure
@@ -222,6 +247,7 @@ The complete sources, with pages and links, are in these notes (in Italian):
 | `src/i18n/lang.ts` | Page language and `L(italian, english)` |
 | `src/sim/shape.ts` | Parametric hull geometry by family |
 | `src/render/` | Damage shaders, sea and sky, post-processing, effects, export (`webm.ts` writes the container) |
+| `src/render/interior/` | Interiors: plan, furnishings, light computed per compartment, water, materials; built in a worker |
 | `src/components/abisso/` | Interface: `Controls`, `Viewport`, `Report`, cases, archive, method |
 | `src/components/abisso/scene/` | The scene (React Three Fiber): hull, cameras, interiors, fittings; the stage is `Scene.tsx` |
 | `src/data/` | Boats, weapons, historical events, batteries, interior structure |
@@ -242,6 +268,8 @@ All surface detail is calculated in the shaders, in metres and in the boat's own
   environment that changes with depth.
 - **Damage**: relief of the dents from the same profile as the calculation; the outline of the tear is a
   single function, shared by shader and petal geometry (a test compares them).
+- **Interiors**: lamp light computed on a grid for each compartment, with the shadows of the furnishings; plates,
+  dials and lettering drawn by the code; about half a million triangles per boat, no extra files.
 - **Sky**: parametric aircraft with panel lines and glazing, bombs that tilt along their path, water columns made of
   thousands of jets with weight and air drag.
 - **Burst**: a flash with its own light, a bubble with total reflection and foam, a water jet at the first collapse,
@@ -263,7 +291,7 @@ with a GLSL copy of the effects curve that the tests compare with the model's.
   historical cases).
 - The 3D models of boats and weapons were generated with [Thrixel](https://thrixel.com) from
   descriptions and period plans; they are not surveys and have known defects, listed in
-  `public/models/README.md`.
+  `public/models/README.md`. The interiors are built by the code instead.
 - The archive photographs are in the public domain (US Navy, Imperial War Museums with expired Crown
   Copyright); the captions in the app give their reference.
 - Development assisted by Claude Code.

@@ -147,8 +147,8 @@ parametrico (vista senza modello 3D) non mostra comparsa del danno né frusta.
 pelo libero orizzontale (viste interne, raggi X, sezione); `hydrostatics.ts` con assetto,
 soffiatura limitata dall'aria di bordo, caduta, emersione e implosione (segmento proprio
 nella barra del tempo); sfiati d'aria, nafta dalle casse e chiazza in superficie; cloro
-nel locale batterie; mare che si sposta con la quota. **Non fatto**: interni dettagliati
-Thrixel (13 cubi disponibili contro i 200–350 stimati). Aperti: BG degli U-Boot, tassi del
+nel locale batterie; mare che si sposta con la quota. Interni dettagliati: fatti il
+23/12/2026, dal codice e non con Thrixel (vedi sotto). Aperti: BG degli U-Boot, tassi del
 cloro, quote di collasso in fonte primaria.
 
 ### Fase 5 — Lettura analitica
@@ -198,6 +198,15 @@ sbagliato: sott'acqua salta la vernice, vicino allo scoppio.
 - L'acqua che entra segue la quota; le parti emerse pesano e raddrizzano lo scafo.
 - Comandi «Reazione dell'equipaggio», pannello con il grafico della quota, timoni ed eliche mossi in scena.
 
+### Interni (23/12/2026)
+
+- Locali arredati per tutte e cinque le famiglie, costruiti dal codice in `src/render/interior/`: nessun
+  modello da scaricare. Fonti e limiti in `FONTI-INTERNI.md`.
+- **Spaccato** (tasto I): si toglie il fianco verso chi guarda. **Visita** (tasto V): si cammina nei locali.
+- Il danno vale anche dentro: squarci, getti, acqua, luci, cloro, strumenti che seguono il calcolo.
+- Paratie, torri ed estremità riportate ai piani originali: cambiano anche allagamento e assetto.
+- Costruzione e luce in un processo separato, shader compilati prima di mostrare il locale.
+
 ## 5. Ordine proposto
 
 **Fase 0 e Fase 1 insieme** (sono la priorità dichiarata: resa dei battelli e danno
@@ -225,7 +234,8 @@ I riferimenti vanno controllati prima di entrare nel codice, come per il modello
    macchine meno potenti.
 2. **Ricostruzione: riproduzione automatica** di qualche decina di secondi, con la barra
    del tempo sempre disponibile per fermare e scorrere.
-3. **Interni: entrambe le viste.** Interni dettagliati (modelli Thrixel per sala diesel,
+3. **Interni: entrambe le viste.** *(Aggiornata il 23/12/2026: gli interni sono stati fatti dal codice.)*
+   Interni dettagliati (modelli Thrixel per sala diesel,
    motori elettrici, centrale, camere di lancio, alloggi e batterie), utili soprattutto
    per l'allagamento della Fase 4; lo schema colorato attuale resta come lettura
    analitica. Costo stimato 6–8 modelli da 30–45 cubi: si fanno all'inizio della Fase 4,

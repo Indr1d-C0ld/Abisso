@@ -62,12 +62,14 @@ Confronto con la guerra (tab. 5, battelli visibili). Nessun parametro è stato r
 
 | Attacco | Modello, perdita probabile | Guerra |
 |---|---|---|
-| Quattro Mark XI | 26–33% | 28% (britannici, apr.–ott. 1943) |
-| Otto Mark XI | 34–60% | 55% |
-| Quattro Mark 17 | 18–24% | 27% (americani, gen.–lug. 1943) |
-| Due Mark 17 | 11–14% | 11% per 2–3 bombe |
+| Quattro Mark XI | 22–39% | 28% (britannici, apr.–ott. 1943) |
+| Otto Mark XI | 33–56% | 55% |
+| Quattro Mark 17 | 16–22% | 27% (americani, gen.–lug. 1943) |
+| Due Mark 17 | 10–13% | 11% per 2–3 bombe |
 
-La forbice del modello viene dalla rotta e dal passo della fila. I dati americani contano anche i battelli gravemente
+La forbice del modello viene dalla rotta (0, 45 e 90° rispetto al battello, passo di 23 m) e dal battello, in vista o
+appena immerso. Cifre ricalcolate il 23/12/2026 con le paratie riportate ai piani (`FONTI-INTERNI.md`). Per quattro
+Mark XI qui si leggeva 26–33%, trascritto male: il calcolo di allora dava 23–43%. I dati americani contano anche i battelli gravemente
 danneggiati: il confronto è di ordine, non di precisione.
 
 ## Un battello a galla

@@ -38,14 +38,15 @@ export type BulkheadSpec = {
  *  XXI   Portsmouth 1946, 2G-21 S11: cinque paratie resistenti provate a 50 m (fattore
  *        1,5); una leggera fra locale motori e manovra.
  *  II    non trovato.
- * L'attribuzione ai locali del modello è ricostruita dove la fonte non dà le ordinate
- * (IXC, XXI) o dove i locali del modello non coincidono con quelli veri (XB).
+ * Le posizioni vengono dai manuali per VII e XB, dallo Skizzenbuch del IXC/41 (tavole 7 e 8)
+ * per il IX e dalle sezioni di cantiere per il XXI (docs/FONTI-INTERNI.md): sono ricostruite
+ * per il II, e per il XXI resta ricostruito quale paratia sia quella leggera.
  */
 export const BULKHEADS: Record<Family, BulkheadSpec> = {
   II: { pressureRooms: ["centrale"], ratingM: null, lightM: null, source: L("nessuna fonte per il Tipo II", "no source for the Type II"), verified: false },
   VII: { pressureRooms: ["centrale"], ratingM: 30, lightM: 1, source: "M.Dv. 371/181, 1940", verified: true },
-  IX: { pressureRooms: ["poppa", "centrale", "prua"], ratingM: null, lightM: 2, source: L("Portsmouth 1946: posizioni ricostruite, pressione di progetto non trovata", "Portsmouth 1946: positions reconstructed, design pressure not found"), verified: false },
-  XB: { pressureRooms: ["poppa", "centrale", "prua"], ratingM: 30, lightM: 2, source: "M.Dv. 371/184", verified: true },
+  IX: { pressureRooms: ["poppa", "centrale", "prua"], ratingM: null, lightM: 2, source: L("Skizzenbuch IXC/41 e Portsmouth 1946: pressione di progetto non trovata", "IXC/41 Skizzenbuch and Portsmouth 1946: design pressure not found"), verified: false },
+  XB: { pressureRooms: ["poppa", "centrale", "mine-pr"], ratingM: 30, lightM: 2, source: "M.Dv. 371/184", verified: true },
   XXI: { pressureRooms: ["diesel", "centrale", "prua"], ratingM: 50, lightM: null, source: L("Portsmouth 1946: prova a 50 m, posizioni ricostruite", "Portsmouth 1946: tested to 50 m, positions reconstructed"), verified: true },
 };
 

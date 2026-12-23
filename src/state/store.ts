@@ -4,6 +4,7 @@ import { EVENTS } from "@/data/events";
 import type { Era, PatternId, SimInput } from "@/data/types";
 import { PATTERN_LABEL, patternsFor, weaponById, WEAPONS } from "@/data/weapons";
 import { surfacedDepth } from "@/sim/hydrostatics";
+import { INSIDE } from "@/render/visit";
 import type { HullProbe } from "@/sim/model";
 import { decodeCase } from "@/state/link";
 import { create } from "zustand";
@@ -40,6 +41,8 @@ type Mobile = "model" | "data" | "result";
 type Cam = "quarter" | "beam" | "bow" | "stern" | "top" | "keel";
 export type Finish = "controllo" | "atlantico";
 export type Quality = "alta" | "media";
+/** Interni: scafo chiuso, spaccato arredato, visita a piedi, schema a colori. */
+export type InteriorView = "chiuso" | "spaccato" | "visita" | "schema";
 
 export type ReportTab = "esito" | "danni" | "fisica" | "fonti";
 
@@ -165,7 +168,7 @@ type State = {
   shot: number;
   xray: boolean;
   cut: boolean;
-  interior: boolean;
+  interior: InteriorView;
   spheres: boolean;
   cam: Cam;
   finish: Finish;
@@ -196,6 +199,7 @@ type State = {
   setFinish: (f: Finish) => void;
   setProbe: (p: HullProbe | null) => void;
   toggle: (k: "xray" | "cut" | "spheres" | "interior" | "skin" | "sea" | "legend" | "panels") => void;
+  setInterior: (v: InteriorView) => void;
   setReportTab: (t: ReportTab) => void;
   setQuality: (q: Quality) => void;
   select: (id: string | null) => void;
@@ -214,7 +218,7 @@ export const useAbisso = create<State>((set, get) => ({
   shot: 1,
   xray: false,
   cut: false,
-  interior: false,
+  interior: INSIDE ? "visita" : "chiuso",
   spheres: false,
   cam: "quarter",
   ...DEFAULT_VIEW,
@@ -281,9 +285,13 @@ export const useAbisso = create<State>((set, get) => ({
       saveView(get());
     }
     if (k === "interior") {
-      const interior = !get().interior;
-      set({ interior, cut: interior, xray: interior });
+      get().setInterior(get().interior === "chiuso" ? "spaccato" : "chiuso");
     }
+  },
+  // Lo schema a colori è la vecchia vista: scafo trasparente e tagliato.
+  setInterior: (interior) => {
+    if (interior === get().interior) return;
+    set({ interior, cut: interior === "schema", xray: interior === "schema", ...(interior === "visita" ? { probe: null } : {}) });
   },
   setQuality: (quality) => {
     set({ quality });

@@ -81,7 +81,8 @@ test("bilancio: acqua a bordo uguale ai riempimenti, e le pompe non creano acqua
 });
 
 test("pompe: a galla l'acqua a bordo è di meno", () => {
-  const set = event("u118-1943-06-12");
+  // Coppia spostata di 6 m a prora: con la centrale e i due alloggi aperti le pompe non bastano più.
+  const set = { ...event("u118-1943-06-12"), missX: 11 };
   const on = run({ ...set, pumps: true });
   const off = run({ ...set, pumps: false });
   assert.ok(on.fate.waterT < 0.8 * off.fate.waterT, `${on.fate.waterT} contro ${off.fate.waterT}`);

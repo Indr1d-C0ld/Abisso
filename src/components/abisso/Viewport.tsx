@@ -2,6 +2,7 @@ import { L } from "@/i18n/lang";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { EventOverlay } from "@/components/abisso/EventOverlay";
 import { Boundary } from "@/components/abisso/scene/Boundary";
+import { RoomsBar } from "@/components/abisso/RoomsBar";
 import { TimelineBar } from "@/components/abisso/TimelineBar";
 import { Segmented } from "@/components/abisso/ui";
 import { toggleFullscreen } from "@/components/abisso/useShortcuts";
@@ -10,7 +11,7 @@ import { eventIntact, type HistEvent } from "@/data/events";
 import type { SimInput } from "@/data/types";
 import { usePlayer } from "@/render/player";
 import { describeHit, LEVEL_LABEL, n, type SimResult } from "@/sim/model";
-import { CAM_LABEL, useAbisso, type Finish } from "@/state/store";
+import { CAM_LABEL, useAbisso, type Finish, type InteriorView } from "@/state/store";
 
 // Il motore 3D pesa più di tutto il resto: parte subito, ma comandi e rapporto non lo aspettano.
 const engine = import("@/components/abisso/Scene");
@@ -87,7 +88,7 @@ export function Viewport({
         <>
           <div className="hud">
             <div className="hud-left">
-              {s.legend && <Legend finish={s.finish} interior={s.interior} xray={s.xray} />}
+              {s.legend && <Legend finish={s.finish} interior={s.interior === "schema"} xray={s.xray} />}
               {s.probe && (
                 <div className="probe-card">
                   <strong>
@@ -105,6 +106,7 @@ export function Viewport({
           </div>
           <div className="overlay">
             {event?.recreable && eventIntact(event, input) && <EventOverlay event={event} input={input} result={result} />}
+            <RoomsBar boatId={input.boatId} result={result} />
             <TimelineBar input={input} result={result} />
             <Cameras title={`${boatById(input.boatId).name} · ${result.outcomeLabel}`} />
           </div>
@@ -133,6 +135,8 @@ function Cameras({ title }: { title: string }) {
   const boom = useAbisso((s) => s.boom);
   const guided = usePlayer((s) => s.guided);
   const setGuided = usePlayer((s) => s.setGuided);
+  // Le camere guardano da fuori: chi è in visita torna allo spaccato.
+  const leave = () => useAbisso.getState().interior === "visita" && useAbisso.getState().setInterior("spaccato");
   return (
     <div className="overlay-row">
       <button type="button" className="tool" onClick={boom} title={L("Fa ripartire la ricostruzione dal lancio", "Restarts the reconstruction from the launch")}>
@@ -140,7 +144,10 @@ function Cameras({ title }: { title: string }) {
       </button>
       <span className="overlay-title">{title}</span>
       <div className="seg tools" role="group" aria-label="Camera">
-        <button type="button" aria-pressed={guided} data-on={guided} onClick={() => setGuided(!guided)} title={L("La camera segue le fasi della ricostruzione (R)", "The camera follows the phases of the reconstruction (R)")}>
+        <button type="button" aria-pressed={guided} data-on={guided} onClick={() => {
+            leave();
+            setGuided(!guided);
+          }} title={L("La camera segue le fasi della ricostruzione (R)", "The camera follows the phases of the reconstruction (R)")}>
           {L("Regia", "Director")}
         </button>
         {(Object.keys(CAM_LABEL) as (keyof typeof CAM_LABEL)[]).map((k, i) => (
@@ -151,6 +158,7 @@ function Cameras({ title }: { title: string }) {
             data-on={!guided && cam === k}
             title={`Camera ${i + 1}`}
             onClick={() => {
+              leave();
               setGuided(false);
               setCam(k);
             }}
@@ -208,7 +216,17 @@ function Toolbar({ onHelp }: { onHelp: () => void }) {
         </button>
         {open && (
           <div className="menu-pop">
-            {check(L("Struttura interna", "Interior structure"), s.interior, () => s.toggle("interior"), L("Locali, paratie e acqua (I)", "Compartments, bulkheads and water (I)"))}
+            <Segmented<InteriorView>
+              label={L("Interni", "Interior")}
+              value={s.interior}
+              onChange={s.setInterior}
+              options={[
+                { id: "chiuso", label: L("Chiuso", "Closed"), title: L("Lo scafo visto da fuori", "The hull from outside") },
+                { id: "spaccato", label: L("Spaccato", "Cutaway"), title: L("I locali arredati, con il fianco verso di te tolto (I)", "The furnished compartments, with the side facing you removed (I)") },
+                { id: "visita", label: L("Visita", "Walk"), title: L("Dentro i locali, a piedi (V)", "Inside the compartments, on foot (V)") },
+                { id: "schema", label: L("Schema", "Diagram"), title: L("Locali a colori secondo il danno, paratie secondo il carico", "Compartments coloured by damage, bulkheads by load") },
+              ]}
+            />
             {check(L("Corpo resistente", "Pressure hull"), s.xray, () => s.toggle("xray"), L("Il fasciame diventa trasparente", "The outer casing turns transparent"))}
             {check(L("Sezione", "Section"), s.cut, () => s.toggle("cut"), L("Taglia lo scafo a metà", "Cuts the hull in half"))}
             {check(L("Soglie di danno", "Damage thresholds"), s.spheres, () => s.toggle("spheres"), L("Fin dove arrivano rottura, allagamento, falle e scossa (S)", "How far rupture, flooding, leaks and shock reach (S)"))}

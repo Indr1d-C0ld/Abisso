@@ -2,10 +2,11 @@ import { useGLTF } from "@react-three/drei";
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { boatById } from "@/data/boats";
-import { boatModelFor } from "@/components/abisso/boatModels";
+import { BOAT_MODELS, boatModelFor } from "@/components/abisso/boatModels";
 import type { Era } from "@/data/types";
 import { applyDamage, type DamageUniforms, type SurfaceKind } from "@/render/hullMaterial";
 import type { Look } from "@/render/look";
+import { shiftAlongship } from "@/render/alongship";
 import { densify } from "@/render/densify";
 import { stationRadii } from "@/sim/shape";
 
@@ -63,12 +64,14 @@ export function BoatModel({
       };
       mesh.material = Array.isArray(mesh.material) ? mesh.material.map(fix) : fix(mesh.material);
     });
-    // Nello Studio (con il danno) le mesh grandi vengono infittite per le ammaccature.
-    if (damage) {
+    // Le mesh grandi vengono infittite: per le ammaccature e per spostare la torre al suo posto.
+    const shift = BOAT_MODELS[boat.family].shift;
+    if (damage || shift) {
       const t0 = performance.now();
       const stat = densify(model);
       model.userData.densify = { ...stat, ms: Math.round(performance.now() - t0) };
     }
+    if (shift) shiftAlongship(model, shift);
     for (const name of def.hide) {
       const o = model.getObjectByName(name);
       if (o) o.visible = false;

@@ -61,7 +61,18 @@ export type DamageUniforms = {
   uBoatInv: { value: THREE.Matrix4 };
   /** Implosione del corpo resistente, 0–1 (Fase 4). */
   uCrush: { value: number };
+  /**
+   * Vuoto per gli interni arredati: il modello esterno ha facce anche dove stanno i locali.
+   * uCore = (acceso, semilunghezza del corpo resistente, 0, 0), raggi a passo costante da poppa,
+   * torretta (centro, semiasse, mezza larghezza, cielo), lobo inferiore del XXI (x0, x1, y, r).
+   */
+  uCore: { value: THREE.Vector4 };
+  uCoreR: { value: Float32Array };
+  uCoreT: { value: THREE.Vector4 };
+  uCoreL: { value: THREE.Vector4 };
 };
+
+export const CORE_N = 41;
 
 export function createDamageUniforms(): DamageUniforms {
   return {
@@ -79,6 +90,10 @@ export function createDamageUniforms(): DamageUniforms {
     uBoat: { value: new THREE.Matrix4() },
     uBoatInv: { value: new THREE.Matrix4() },
     uCrush: { value: 0 },
+    uCore: { value: new THREE.Vector4() },
+    uCoreR: { value: new Float32Array(CORE_N) },
+    uCoreT: { value: new THREE.Vector4() },
+    uCoreL: { value: new THREE.Vector4() },
   };
 }
 
@@ -152,7 +167,8 @@ export function applyDamageTime(u: DamageUniforms, arrival: (chargeId: string) =
   });
 }
 
-const COMMON = /* glsl */ `
+/** Uniform del danno e deformazioni d'insieme (colpo di frusta, implosione): anche per gli interni. */
+export const DAMAGE_COMMON = /* glsl */ `
 #define MAX_CHARGES ${MAX_CHARGES}
 #define MAX_WOUNDS ${MAX_WOUNDS}
 uniform vec4 uCharges[MAX_CHARGES];
@@ -423,6 +439,30 @@ export type Surface = {
   deckY: number;
 };
 
+/** Toglie dal modello esterno ciò che cade dentro il corpo resistente o la torretta. */
+export const CORE_FUNCS = /* glsl */ `
+uniform vec4 uCore;
+uniform float uCoreR[${CORE_N}];
+uniform vec4 uCoreT;
+uniform vec4 uCoreL;
+bool inHull( vec3 p ) {
+  if ( abs( p.x ) < uCore.y ) {
+    float s = ( p.x + uCore.y ) / ( 2.0 * uCore.y ) * ${(CORE_N - 1).toFixed(1)};
+    int i = int( s );
+    float r = mix( uCoreR[i], uCoreR[ min( i + 1, ${CORE_N - 1} ) ], fract( s ) ) + 0.03;
+    if ( dot( p.yz, p.yz ) < r * r ) return true;
+  }
+  if ( p.x > uCoreL.x && p.x < uCoreL.y && length( vec2( p.y - uCoreL.z, p.z ) ) < uCoreL.w ) return true;
+  return false;
+}
+bool inCore( vec3 p ) {
+  if ( uCore.x < 0.5 ) return false;
+  if ( inHull( p ) ) return true;
+  vec2 t = vec2( ( p.x - uCoreT.x ) / uCoreT.y, p.z / uCoreT.z );
+  return uCoreT.w > 0.0 && p.y > 0.0 && p.y < uCoreT.w && dot( t, t ) < 1.02;
+}
+`;
+
 const VARYINGS = /* glsl */ `
 varying vec3 vPlate;
 varying vec3 vPlateN;
@@ -435,19 +475,19 @@ export function applyDamage(mat: THREE.MeshStandardMaterial, uniforms: DamageUni
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, look, own);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\n${COMMON}\n${VARYINGS}`)
+      .replace("#include <common>", `#include <common>\n${DAMAGE_COMMON}\n${VARYINGS}`)
       .replace("#include <project_vertex>", VERTEX_PROJECT)
       .replace("#include <fog_vertex>", "");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\n${COMMON}\n${VARYINGS}\n${LOOK_GLSL}\n${PLATING_GLSL}\n${GLSL_HOLE_EDGE}\n${FRAGMENT_FUNCS}`)
-      .replace("#include <color_fragment>", `#include <color_fragment>\n${FRAGMENT_COLOR}`)
+      .replace("#include <common>", `#include <common>\n${DAMAGE_COMMON}\n${VARYINGS}\n${LOOK_GLSL}\n${PLATING_GLSL}\n${GLSL_HOLE_EDGE}\n${FRAGMENT_FUNCS}\n${CORE_FUNCS}`)
+      .replace("#include <color_fragment>", `#include <color_fragment>\nif ( inCore( vDmgWorld ) ) discard;\n${FRAGMENT_COLOR}`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n${FRAGMENT_ROUGH}`)
       .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>\n${FRAGMENT_METAL}`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${FRAGMENT_NORMAL}`)
       .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${LOOK_CAUSTICS}`)
       .replace("#include <fog_fragment>", LOOK_FOG);
   };
-  mat.customProgramCacheKey = () => "abisso-damage-v6";
+  mat.customProgramCacheKey = () => "abisso-damage-v7";
   mat.needsUpdate = true;
   return mat;
 }
@@ -526,7 +566,7 @@ export function applyBreachMask(mat: THREE.MeshStandardMaterial, uniforms: Damag
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, look);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\n${COMMON}\n${VARYINGS}`)
+      .replace("#include <common>", `#include <common>\n${DAMAGE_COMMON}\n${VARYINGS}`)
       .replace("#include <fog_vertex>", "")
       .replace(
         "#include <project_vertex>",
@@ -543,7 +583,7 @@ export function applyBreachMask(mat: THREE.MeshStandardMaterial, uniforms: Damag
         gl_Position = projectionMatrix * mvPosition;`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\n${COMMON}\n${VARYINGS}\n${LOOK_GLSL}\n${FRAGMENT_FUNCS}`)
+      .replace("#include <common>", `#include <common>\n${DAMAGE_COMMON}\n${VARYINGS}\n${LOOK_GLSL}\n${FRAGMENT_FUNCS}`)
       .replace("#include <fog_fragment>", LOOK_FOG)
       .replace(
         "#include <clipping_planes_fragment>",

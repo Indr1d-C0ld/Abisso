@@ -34,6 +34,7 @@ export function Atlantic({
   oil,
   pitch,
   halfHeight,
+  inside,
 }: {
   depth: () => number;
   loa: number;
@@ -43,6 +44,8 @@ export function Atlantic({
   oil: () => number;
   pitch: () => number;
   halfHeight: number;
+  /** Visita: si guarda da dentro lo scafo, il mare non deve attraversare i locali. */
+  inside: boolean;
 }) {
   const { scene } = useThree();
   const look = useLook();
@@ -71,7 +74,7 @@ export function Atlantic({
     look.uSurfaceY.value = d;
     look.uHigh.value = quality === "alta" ? 1 : 0;
     // Senza mare la vista resta sott'acqua anche a battello emerso.
-    above.current = sea && camera.position.y > d;
+    above.current = sea && !inside && camera.position.y > d;
     const target = (controls as unknown as { target?: THREE.Vector3 } | null)?.target;
     // Senza controlli (seconda vista del confronto) la distanza è quella dall'origine.
     const dist = target ? camera.position.distanceTo(target) : camera.position.length();
@@ -113,10 +116,10 @@ export function Atlantic({
       {/* Luce di lettura dal lato camera: è un'aula di studio, non una ripresa notturna. */}
       <directionalLight ref={reading} position={[-30, 10, 60]} intensity={0.35} color={new THREE.Color(0.7, 0.8, 0.85)} />
       <WaterDome above={() => above.current} />
-      <Particles loa={loa} count={quality === "alta" ? 5000 : 1800} depth={depth} above={() => above.current} />
-      <GodRays depth={depth} loa={loa} above={() => above.current} />
-      {sea && <Sky above={() => above.current} />}
-      {sea && <SeaSurface depth={depth} water={water} density={() => waterDensity.current} loa={loa} beam={beam} pitch={pitch} halfHeight={halfHeight} oil={oil} />}
+      {!inside && <Particles loa={loa} count={quality === "alta" ? 5000 : 1800} depth={depth} above={() => above.current} />}
+      {!inside && <GodRays depth={depth} loa={loa} above={() => above.current} />}
+      {sea && !inside && <Sky above={() => above.current} />}
+      {sea && !inside && <SeaSurface depth={depth} water={water} density={() => waterDensity.current} loa={loa} beam={beam} pitch={pitch} halfHeight={halfHeight} oil={oil} />}
     </>
   );
 }

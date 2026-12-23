@@ -14,7 +14,8 @@ export const SHORTCUTS: { keys: string; what: string }[] = [
   { keys: "1 – 6", what: L(`Camere: ${Object.values(CAM_LABEL).join(", ")}`, `Cameras: ${Object.values(CAM_LABEL).join(", ")}`) },
   { keys: "R", what: L("Regia: la camera segue le fasi", "Director: the camera follows the phases") },
   { keys: "A", what: L("Resa Atlantico o Controllo", "Atlantic or Inspection look") },
-  { keys: "I", what: L("Struttura interna", "Interior structure") },
+  { keys: "I", what: L("Spaccato: gli interni arredati", "Cutaway: the furnished interior") },
+  { keys: "V", what: L("Visita: dentro i locali, a piedi (W S per camminare, A D per girarsi)", "Walk-through: inside the compartments, on foot (W S to walk, A D to turn)") },
   { keys: "S", what: L("Soglie di danno", "Damage thresholds") },
   { keys: "L", what: L("Legenda", "Legend") },
   { keys: "H", what: L("Nascondi o mostra i pannelli sulla scena", "Hide or show the panels over the scene") },
@@ -56,19 +57,24 @@ export function useShortcuts(active: boolean, help: () => void) {
         ArrowRight: () => player.nudge(step),
         Home: () => player.seek(0),
         End: () => player.seek(player.duration),
-        r: () => player.setGuided(!player.guided),
+        r: () => app.interior !== "visita" && player.setGuided(!player.guided),
         a: () => app.setFinish(app.finish === "atlantico" ? "controllo" : "atlantico"),
         i: () => app.toggle("interior"),
+        v: () => app.setInterior(app.interior === "visita" ? "spaccato" : "visita"),
         s: () => app.toggle("spheres"),
         l: () => app.toggle("legend"),
         h: () => app.toggle("panels"),
         f: toggleFullscreen,
         "?": help,
       };
+      // In visita queste lettere sono i passi, non i comandi della scena.
+      if (app.interior === "visita" && ["w", "a", "s", "d"].includes(k)) return;
+      if (app.interior === "visita" && k === "Escape") return app.setInterior("spaccato");
       const cam = cams[Number(k) - 1];
       const run =
         cam !== undefined
           ? () => {
+              if (app.interior === "visita") app.setInterior("spaccato");
               player.setGuided(false);
               app.setCam(cam);
             }

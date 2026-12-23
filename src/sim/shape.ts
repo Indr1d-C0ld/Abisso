@@ -35,11 +35,11 @@ export function stationRadii(boat: Boat, tRaw: number): Station {
   const x = (t - 0.5) * boat.loa;
   const half = boat.phLength / 2;
   let phr = 0;
-  const ax = Math.abs(x);
-  if (ax < half) {
-    const taper = Math.min(6.5, half * 0.2);
-    if (ax <= half - taper) phr = phR;
-    else phr = phR * (1 - 0.8 * ((ax - (half - taper)) / taper));
+  if (Math.abs(x) < half + 1e-9) {
+    const { aftM, aftK, foreM, foreK } = boat.phTaper;
+    const aft = Math.min(1, (x + half) / aftM);
+    const fore = Math.min(1, (half - x) / foreM);
+    phr = phR * Math.min(aftK + (1 - aftK) * aft, foreK + (1 - foreK) * fore);
   }
   return { t, x, rx, ry, deck, phr };
 }

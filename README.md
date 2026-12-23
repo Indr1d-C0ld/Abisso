@@ -30,6 +30,8 @@ documentato resta sempre separato da ciò che è ipotesi.
   ordinate, vernice che salta fino al minio e all'acciaio attorno allo scoppio, squarci con i
   lembi arrotolati e le ordinate spezzate, detriti, acqua nei locali, carico sulle paratie,
   cloro nelle batterie, nafta in superficie.
+- **Fa entrare nei battelli**: locali arredati per tutte e cinque le famiglie, da guardare in spaccato o
+  da visitare a piedi, con squarci, getti d'acqua, buio e cloro dove li mette il calcolo.
 - **Riassume** il colpo in testa al report (distanza, raggio di rottura, locali allagati, acqua,
   assetto, sorte) e tiene il dettaglio in quattro schede: *Esito*, *Danni*, *Fisica*, *Fonti*.
 - **Risponde mentre si prova**: spostando un cursore la ricostruzione resta nel punto che si
@@ -62,9 +64,30 @@ A sinistra il colpo, al centro la ricostruzione con i comandi della vista, a des
 | `←` `→` | mezzo secondo indietro o avanti; con `Maiusc` un fotogramma |
 | `Inizio` `Fine` | all'inizio o alla fine |
 | `1`–`6`, `R` | camere fisse, regia |
-| `A`, `I`, `S`, `L` | resa, struttura interna, soglie di danno, legenda |
+| `A`, `S`, `L` | resa, soglie di danno, legenda |
+| `I`, `V` | spaccato, visita (`W` `S` per camminare, `A` `D` per girarsi, `Esc` per uscire) |
 | `H`, `F` | nasconde i pannelli, schermo intero |
 | `?` | elenco completo |
+
+## Interni
+
+![Un VIIC con il fianco tolto, da poppa a prora, e la centrale da vicino](docs/img/spaccato.jpg)
+
+**Spaccato**: sparisce il fianco verso chi guarda e restano i locali, dai motori elettrici ai siluri di prua.
+**Visita**: si cammina dentro, da una paratia all'altra, e si sale in torretta.
+
+![Sei locali: centrale, diesel, ufficiali e radio, siluri di prua del VIIC; centrale del XXI; pozzi mina del XB](docs/img/interni.jpg)
+
+Le paratie stanno alle ordinate dei manuali tedeschi e dei rapporti del 1946. Metterle al loro posto ha
+corretto anche il calcolo: allagamento e assetto dipendono da dove finisce un locale e comincia l'altro.
+
+![La centrale sfondata alla luce di una torcia; la stessa allagata; cloro nel locale batterie](docs/img/interni-danno.jpg)
+
+Il danno è lo stesso visto da fuori. Dove la lamiera cede si aprono i lembi, entra il getto e saltano le lampade.
+L'acqua sale secondo il calcolo, gli strumenti segnano quota e assetto, e al buio si va con la torcia.
+
+Il Tipo II e molti dettagli del XXI sono ricostruiti: che cosa è letto e che cosa è dedotto sta in
+[`docs/FONTI-INTERNI.md`](docs/FONTI-INTERNI.md).
 
 ## Probabilità di colpo
 
@@ -81,7 +104,7 @@ posizione nota è già vecchia di mezzo minuto; Hedgehog e Squid sparano in avan
 Quattro bombe di profondità (Mark VIII e XI britanniche, Mark 17 e 47 americane), da una a otto in fila, con
 rotta e intervallo a scelta. La formula del danno è quella delle armi di nave, senza ritocchi. Con gli
 errori di mira misurati sulle fotografie del 1943, quattro bombe su un battello in vista danno una perdita nel
-26–33% dei casi; gli aerei britannici ottennero il 28%.
+28–39% dei casi, secondo la rotta; gli aerei britannici ottennero il 28%.
 
 Quattro casi veri: U-570, che si arrese a un Hudson; U-701, affondato da un A-29 al largo di Cape
 Hatteras; U-569 e U-118, colpiti dagli Avenger della portaerei di scorta Bogue.
@@ -91,7 +114,7 @@ Hatteras; U-569 e U-118, colpiti dagli Avenger della portaerei di scorta Bogue.
 ![Timoni di prora e di poppa inclinati dal calcolo; grafico della quota con e senza la reazione dell'equipaggio](docs/img/pompe-timoni.jpg)
 
 Lo stesso VIIC, lo stesso colpo a 14 m. Se l'equipaggio pompa, governa e mette tutta forza, emerge in due minuti. Se
-soffia soltanto aria nelle casse, sfiora la superficie, ripiomba e passa la quota di collasso. Le pompe da sole
+soffia soltanto aria nelle casse, risale appena, ripiomba e in tre minuti passa la quota di collasso. Le pompe da sole
 contano poco: a 70 m pareggiano un foro di 6 cm². Conta di più la velocità, perché i timoni spingono con il suo quadrato.
 
 Quando un locale si perde si perdono anche i suoi mezzi: centrale sfondata, niente pompe né timoni; batterie sommerse,
@@ -104,7 +127,7 @@ niente corrente. A schermo i timoni si inclinano degli angoli calcolati e le eli
 | ![Resa Atlantico](docs/img/studio-atlantico.jpg) | ![Soglie di danno](docs/img/soglie.jpg) |
 | Resa *Atlantico*: acqua, luce e particelle cambiano con la quota. | *Soglie di danno*: rottura, allagamento, falle e scossa attorno alla carica. |
 | ![Allagamento](docs/img/allagamento.jpg) | ![Implosione](docs/img/implosione.jpg) |
-| Acqua nei locali con il pelo libero orizzontale, battello a 43° di assetto. | Oltre la quota di collasso: sezioni schiacciate fra le campate e nube d'aria. |
+| Spaccato in resa *Controllo*: acqua nei locali con il pelo libero orizzontale. | Oltre la quota di collasso: sezioni schiacciate fra le campate e nube d'aria. |
 
 | ![Lampo](docs/img/lampo.jpg) | ![Bolla](docs/img/bolla.jpg) |
 |---|---|
@@ -136,7 +159,7 @@ Serve Node.js 22.15 o successivo.
 ```bash
 npm install
 npm run dev        # http://localhost:8080 in italiano, http://localhost:8080/en.html in inglese
-npm test           # 120 test: calibrazione, catalogo, fisica, casi storici, armi aeree, equipaggio, video, interfaccia, resa, link, probabilità, caricamento, lingue
+npm test           # 129 test: calibrazione, catalogo, fisica, casi storici, armi aeree, equipaggio, interni, video, interfaccia, resa, link, probabilità, caricamento, lingue
 npm run build      # controllo dei tipi + sito statico in dist/
 npm run smoke      # screenshot headless (richiede `npm run preview` attivo)
 node scripts/comprimi-modelli.mjs   # comprime i GLB nuovi in public/models
@@ -182,6 +205,7 @@ Le fonti complete, con pagine e collegamenti, sono in:
 - [`docs/FONTI-LAMIERA.md`](docs/FONTI-LAMIERA.md): lamiera, ordinate, spessori, petali
 - [`docs/FONTI-CONSEGUENZE.md`](docs/FONTI-CONSEGUENZE.md): acqua, assetto, cloro, nafta, implosione
 - [`docs/FONTI-POMPE-TIMONI.md`](docs/FONTI-POMPE-TIMONI.md): pompe, timoni, motori, condotta dell'equipaggio
+- [`docs/FONTI-INTERNI.md`](docs/FONTI-INTERNI.md): paratie, locali, arredi, che cosa è ricostruito
 - [`docs/FONTI-PROBABILITA.md`](docs/FONTI-PROBABILITA.md): errori di mira, probabilità di colpo, confronto con la guerra
 - [`docs/FONTI-ARMI-AEREE.md`](docs/FONTI-ARMI-AEREE.md): bombe, sgancio, errori di mira aerei, casi, battello a galla
 - [`docs/PIANO-MOTORE-DANNI.md`](docs/PIANO-MOTORE-DANNI.md): piano delle fasi e stato
@@ -201,6 +225,7 @@ Le fonti complete, con pagine e collegamenti, sono in:
 - La probabilità di colpo è più ottimista della storia, soprattutto per l'Hedgehog.
 - Delle bombe aeree non è stata trovata la velocità di discesa in acqua: 3 m/s è una stima. Tutti gli aerei
   attaccano da 30 m a 175 nodi, anche nei casi in cui quello vero fece altro.
+- Interni: la disposizione del Tipo II e molti dettagli del XXI sono ricostruiti; dove trafilano i giunti è un'ipotesi.
 - Non sono modellati fondale, sbandamento trasversale, artiglieria, razzi e siluri a ricerca acustica.
 
 ## Struttura
@@ -220,6 +245,7 @@ Le fonti complete, con pagine e collegamenti, sono in:
 | `src/i18n/lang.ts` | Lingua della pagina e `L(italiano, inglese)` |
 | `src/sim/shape.ts` | Geometria parametrica degli scafi per famiglia |
 | `src/render/` | Shader del danno, mare e cielo, post-processing, effetti, esportazione (`webm.ts` scrive il contenitore) |
+| `src/render/interior/` | Interni: pianta, arredi, luce calcolata per locale, acqua, materiali; si costruiscono in un worker |
 | `src/components/abisso/` | Interfaccia: `Controls`, `Viewport`, `Report`, casi, archivio, metodo |
 | `src/components/abisso/scene/` | La scena (React Three Fiber): scafo, camere, interni, appendici; il palco è `Scene.tsx` |
 | `src/data/` | Battelli, ordigni, eventi storici, batterie, struttura interna |
@@ -240,6 +266,8 @@ battello; i modelli 3D danno solo forma e materiali di base.
   ambiente che cambia con la quota.
 - **Danno**: rilievo delle ammaccature dallo stesso profilo del calcolo; il contorno dello squarcio è
   una sola funzione, condivisa fra shader e geometria dei petali (un test le confronta).
+- **Interni**: luce delle lampade calcolata su una griglia per ogni locale, con le ombre degli arredi; targhe,
+  quadranti e scritte disegnati dal codice; circa mezzo milione di triangoli per battello, nessun file in più.
 - **Cielo**: aerei parametrici con giunti e vetrate, bombe che si inclinano lungo la traiettoria, colonne d'acqua fatte
   di migliaia di getti con peso e freno dell'aria.
 - **Scoppio**: lampo con luce propria, bolla con riflessione totale e schiuma, getto d'acqua al primo collasso,
@@ -262,7 +290,7 @@ con quella del modello.
   lettura analitica, casi storici).
 - I modelli 3D di battelli e ordigni sono stati generati con
   [Thrixel](https://thrixel.com) a partire da descrizioni e piani d'epoca; non sono
-  rilievi e hanno difetti noti, elencati in `public/models/README.md`.
+  rilievi e hanno difetti noti, elencati in `public/models/README.md`. Gli interni sono invece costruiti dal codice.
 - Le fotografie d'archivio sono di dominio pubblico (US Navy, Imperial War Museums con
   Crown Copyright scaduto); le didascalie nell'app riportano la collocazione.
 - Sviluppo assistito da Claude Code.

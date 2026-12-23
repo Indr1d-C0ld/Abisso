@@ -24,7 +24,8 @@ export const EYE = (() => {
   return n.length === 6 && n.every(Number.isFinite) ? n : null;
 })();
 
-export type Focus = { x: number; y: number; z: number; n: number } | null;
+/** `from`: da dove guardare il punto; senza, dalla parte in cui ci si trova. */
+export type Focus = { x: number; y: number; z: number; n: number; from?: [number, number, number] } | null;
 
 /**
  * Camera: le pose preimpostate e il "doppio clic per avvicinarsi" sono transizioni
@@ -69,6 +70,7 @@ export function CameraRig({ cam, loa, focus }: { cam: string; loa: number; focus
   useLayoutEffect(() => {
     if (!focus) return;
     const target = new THREE.Vector3(focus.x, focus.y, focus.z);
+    if (focus.from) return start(new THREE.Vector3(...focus.from), target);
     // Ci si porta a ~11 m dal punto, dal lato da cui lo si guardava.
     const dir = camera.position.clone().sub(target).normalize();
     start(target.clone().add(dir.multiplyScalar(11)), target);
@@ -95,19 +97,28 @@ export function CameraRig({ cam, loa, focus }: { cam: string; loa: number; focus
  * Camera condivisa per il confronto affiancato (Fase 5): la vista principale la scrive a
  * ogni fotogramma, la seconda la copia. Stessa camera, stesso istante a schermo.
  */
-const sharedCam = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), ready: false };
+const sharedCam = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 46, near: 0.2, ready: false };
 
 export function CameraShare({ follow }: { follow: boolean }) {
-  useFrame(({ camera }) => {
+  useFrame((state) => {
+    const camera = state.camera as THREE.PerspectiveCamera;
     if (follow) {
       if (!sharedCam.ready) return;
       camera.position.copy(sharedCam.pos);
       camera.quaternion.copy(sharedCam.quat);
+      // In visita cambiano anche l'apertura e il piano vicino.
+      if (camera.fov !== sharedCam.fov || camera.near !== sharedCam.near) {
+        camera.fov = sharedCam.fov;
+        camera.near = sharedCam.near;
+        camera.updateProjectionMatrix();
+      }
       camera.updateMatrixWorld();
       return;
     }
     sharedCam.pos.copy(camera.position);
     sharedCam.quat.copy(camera.quaternion);
+    sharedCam.fov = camera.fov;
+    sharedCam.near = camera.near;
     sharedCam.ready = true;
   }, -1);
   return null;

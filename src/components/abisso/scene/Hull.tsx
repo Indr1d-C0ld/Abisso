@@ -1,5 +1,5 @@
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
 import { BoatModel } from "@/components/abisso/BoatModel";
 import { boatModelFor } from "@/components/abisso/boatModels";
@@ -27,6 +27,10 @@ import { FRAME_SPACING, petalCount, plateResponse } from "@/sim/plate";
 import type { ResponseReport } from "@/sim/response";
 import { stationRadii } from "@/sim/shape";
 import { displayToReal, type Timeline } from "@/sim/timeline";
+import type { InteriorView } from "@/state/store";
+
+// Gli interni arredati si scaricano solo quando qualcuno li apre.
+const Rooms = lazy(() => import("@/components/abisso/scene/Rooms"));
 
 /**
  * Il centro delle ferite sta sullo scafo parametrico; il rivestimento Thrixel può essere
@@ -57,6 +61,7 @@ export function Hull({
   report,
   onHit,
   onFocus,
+  main,
   children,
 }: {
   boatId: string;
@@ -65,7 +70,7 @@ export function Hull({
   result: SimResult;
   xray: boolean;
   cut: boolean;
-  interior: boolean;
+  interior: InteriorView;
   /** Rivestimento Thrixel al posto del fasciame parametrico (che resta per il clic). */
   skin: boolean;
   /** Con il mare acceso lo scafo emerso segue le onde lunghe. */
@@ -75,6 +80,8 @@ export function Hull({
   onFocus: (x: number, y: number, z: number) => void;
   timeline: Timeline;
   report: ResponseReport;
+  /** Falso nella seconda vista del confronto. */
+  main: boolean;
   children?: ReactNode;
 }) {
   const outer = useMemo(() => buildOuter(boatId), [boatId]);
@@ -83,6 +90,7 @@ export function Hull({
   const plate = useMemo(() => plateTexture(finish), [finish]);
   const damage = useMemo(() => createDamageUniforms(), []);
   const [wounds, setWounds] = useState<Wound[]>([]);
+  const [phWounds, setPhWounds] = useState<Wound[]>([]);
   useEffect(() => {
     return () => {
       outer.dispose();
@@ -102,16 +110,20 @@ export function Hull({
       petals: x.hole > 0 ? petalCount(`${x.chargeId}-${i}`) : 0,
       phase: (i * 2.399963) % (2 * Math.PI),
     }));
-    paint(ph, result.charges, "ph");
+    setPhWounds(paint(ph, result.charges, "ph").map((x, i) => ({ ...x, petals: petalCount(`${x.chargeId}-${i}`), phase: (i * 2.399963) % (2 * Math.PI) })));
     setWounds(w);
     updateDamageUniforms(damage, result.charges, w, finish);
     damage.uFrameS.value = FRAME_SPACING[boatNow.family].m;
   }, [outer, ph, result, damage, finish, boatId]);
   const clip = useMemo(() => [new THREE.Plane(new THREE.Vector3(0, 0, -1), 0.05)], []);
   const none = useMemo<THREE.Plane[]>(() => [], []);
-  const planes = cut ? clip : none;
+  // Spaccato: si toglie il fianco dalla parte di chi guarda, e il piano si gira con la camera.
+  const side = useRef<1 | -1>(1);
+  const near = useMemo(() => [new THREE.Plane(new THREE.Vector3(0, 0, -1), 0.02)], []);
+  const furnished = interior === "spaccato" || interior === "visita";
+  const planes = cut ? clip : interior === "spaccato" ? near : none;
   const boat = boatById(boatId);
-  const ghost = xray || interior;
+  const ghost = xray || interior === "schema";
   const open = wounds.some((w) => w.hole > 0);
   const modelUrl = boatModelFor(boat.family, era).url;
   const [readyUrl, setReadyUrl] = useState<string | null>(null);
@@ -165,14 +177,17 @@ export function Hull({
   const arrival = useMemo(() => arrivalFn(timeline), [timeline]);
   const shards = useRef<THREE.Group>(null);
   const steering = useMemo(() => (skinObj ? steeringOf(skinObj) : null), [skinObj]);
-  useFrame(() => {
+  useFrame(({ camera }) => {
     const tReal = displayToReal(timeline, usePlayer.getState().t);
+    const z = camera.position.z;
+    if (Math.abs(z) > 1.5) side.current = z > 0 ? 1 : -1;
+    near[0].normal.z = -side.current;
     applyDamageTime(damage, arrival);
     damage.uLoa.value = boatById(boatId).loa;
     damage.uWhip.value = whipAt(report, timeline, tReal);
     damage.uCrush.value = crushAt(timeline.hydro, tReal);
     steering?.update(hydroAt(timeline.hydro, tReal), usePlayer.getState().t, boat.speedSub * KN);
-    if (shards.current) shards.current.visible = wounds.some((w) => arrival(w.chargeId) > 0.5);
+    if (shards.current) shards.current.visible = interior !== "visita" && wounds.some((w) => arrival(w.chargeId) > 0.5);
     // Assetto da acqua imbarcata (Fase 4): il gruppo ruota, lo shader del danno lavora
     // nel riferimento del battello e riapplica la posa.
     const g = pose.current;
@@ -197,13 +212,16 @@ export function Hull({
   return (
     <group
       ref={pose}
+      name="battello"
       onClick={(e) => {
         e.stopPropagation();
+        if (interior === "visita") return;
         const p = local(e.point);
         onHit(p.x, p.y, p.z);
       }}
       onDoubleClick={(e) => {
         e.stopPropagation();
+        if (interior === "visita") return;
         onFocus(e.point.x, e.point.y, e.point.z);
       }}
     >
@@ -218,14 +236,14 @@ export function Hull({
           metalness={0.16}
           roughness={0.68}
           transparent={ghost}
-          opacity={ghost ? (interior ? 0.12 : 0.28) : 1}
+          opacity={ghost ? (interior === "schema" ? 0.12 : 0.28) : 1}
           depthWrite={!ghost}
           side={THREE.DoubleSide}
           clippingPlanes={planes}
           visible={!showSkin}
         />
       </mesh>
-      {(ghost || cut || (open && !wantSkin)) && (
+      {!furnished && (ghost || cut || (open && !wantSkin)) && (
         <mesh geometry={ph} dispose={null}>
           <meshStandardMaterial
             color="#c5ccc6"
@@ -238,17 +256,36 @@ export function Hull({
         </mesh>
       )}
       {/* Con il rivestimento il Druckkörper si vede solo dietro gli squarci. */}
-      {open && showSkin && !cut && <mesh geometry={ph} dispose={null} material={phBreach} />}
+      {open && showSkin && !cut && !furnished && <mesh geometry={ph} dispose={null} material={phBreach} />}
       {wantSkin && (
         <Suspense fallback={null}>
           <BoatModel boatId={boat.id} era={era} damage={damage} look={look} planes={planes} onReady={onReady} />
         </Suspense>
       )}
       <group ref={shards}>
-        <Wreckage within={within} wounds={wounds} planes={planes} probe={probeSkin} frame={FRAME_SPACING[boat.family].m} />
+        <Wreckage hollow={furnished} within={within} wounds={wounds} planes={planes} probe={probeSkin} frame={FRAME_SPACING[boat.family].m} />
       </group>
-      {interior && <InteriorFit boatId={boat.id} result={result} planes={planes} timeline={timeline} />}
-      {(ghost || cut) && <Flooding boat={boat} result={result} timeline={timeline} track={timeline.hydro} planes={planes} />}
+      {interior === "schema" && <InteriorFit boatId={boat.id} result={result} planes={planes} timeline={timeline} />}
+      {furnished && (
+        <Suspense fallback={null}>
+          <Rooms
+            boat={boat}
+            result={result}
+            timeline={timeline}
+            damage={damage}
+            look={look}
+            wounds={phWounds}
+            arrival={arrival}
+            visit={interior === "visita"}
+            side={side}
+            finish={finish}
+            frame={FRAME_SPACING[boat.family].m}
+            main={main}
+            first={boat.compartments.findIndex((c) => c.id === "centrale")}
+          />
+        </Suspense>
+      )}
+      {(ghost || cut) && !furnished && <Flooding boat={boat} result={result} timeline={timeline} track={timeline.hydro} planes={planes} />}
       <HullConsequences result={result} timeline={timeline} wounds={petalWounds} loa={boat.loa} />
       {!showSkin && <Casing boatId={boat.id} finish={finish} planes={planes} />}
       {!showSkin && <Fittings boatId={boat.id} era={era} charges={result.charges} eraCut={planes} />}

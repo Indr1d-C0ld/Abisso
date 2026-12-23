@@ -33,6 +33,12 @@ const shoot = async (name, viewport, steps = [], file = "") => {
   await page.waitForSelector(".viewport canvas", { state: "attached" });
   await page.waitForTimeout(5000);
   for (const label of steps) {
+    // "=testo": aspetta che la riga dei locali lo mostri (gli arredi si costruiscono in disparte).
+    if (label.startsWith("=")) {
+      await page.locator(".rooms-hint").getByText(label.slice(1)).waitFor({ timeout: 2 * patience });
+      await page.waitForTimeout(1500);
+      continue;
+    }
     await page.locator("button, a.lang").getByText(label, { exact: true }).first().click({ force: !process.env.GPU });
     await page.waitForTimeout(1500);
   }
@@ -47,12 +53,15 @@ const views = [
   () => shoot("studio", pc),
   () => shoot("controllo", pc, ["Controllo"]),
   () => shoot("danni", pc, ["Danni"]),
+  () => shoot("spaccato", pc, ["Vista ▾", "Spaccato", "=fianco verso di te", "Diesel"]),
+  () => shoot("visita", pc, ["Vista ▾", "Visita", "=per camminare", "Ufficiali e radio"]),
   () => shoot("fisica", pc, ["Fisica"]),
   () => shoot("fonti", pc, ["Fonti"]),
   () => shoot("archivio", pc, ["Archivio"]),
   () => shoot("casi", pc, ["Casi"]),
   () => shoot("mobile", { width: 390, height: 844 }),
   () => shoot("en-damage", pc, ["Damage"], "en.html"),
+  () => shoot("en-interior", pc, ["View ▾", "Walk", "=to walk", "Leave (Esc)", "=side facing you"], "en.html"),
   // Il passaggio di lingua conserva il caso e la scheda aperta.
   () => shoot("en-da-italiano", pc, ["Metodo", "English", "Cases"]),
 ];
